@@ -1,0 +1,63 @@
+[package]
+name = "recapture"
+version = "0.1.0"
+description = "Recapture — screen recorder"
+authors = ["you"]
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "recapture_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-store = "2.5.1"
+tauri-plugin-dialog = "2.8.4"
+chrono = "0.4.45"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Power", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Graphics_Dwm", "Win32_System_SystemInformation", "Wdk_System_SystemServices"] }
+cpal = "0.18.2"
+rubato = "5.1.0"
+nnnoiseless = { version = "0.5.2", default-features = false }
+keyring = { version = "3", features = ["windows-native"] }
+ureq = { version = "3.5.2", default-features = false, features = ["native-tls-no-default"] }
+sha2 = "0.10"
+base64 = "0.21"
+getrandom = "0.3"
+url = "2"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Storage_FileSystem"] }
+tauri-plugin-notification = "2"
+
+
+# Development build-এও অডিও real-time-এ চলতে হবে। optimization ছাড়া resampler আর RNNoise
+# real-time-এর ৫০-৭৭% সময় নেয়, তখন অডিও ভেঙে যায় (capture.rs-এর audio_processing_speed test)।
+# dependency-গুলো পুরো optimize; নিজের crate-এ rubato-র generic কোড ঢোকে, তাই এটাও কিছুটা।
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-global-shortcut = "2"
+# অটো-আপডেট: GitHub Releases থেকে নতুন ভার্সন খুঁজে, signature যাচাই করে ইনস্টল
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"

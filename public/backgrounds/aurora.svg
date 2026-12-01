@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640">
+  <defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter></defs>
+  <rect width="640" height="640" fill="#0b1026"/>
+  <g filter="url(#b)">
+    <circle cx="140" cy="170" r="190" fill="#7c3aed" opacity="0.85"/>
+    <circle cx="500" cy="140" r="170" fill="#06b6d4" opacity="0.75"/>
+    <circle cx="430" cy="500" r="210" fill="#e11d48" opacity="0.6"/>
+    <circle cx="120" cy="540" r="160" fill="#2563eb" opacity="0.7"/>
+  </g>
+</svg>

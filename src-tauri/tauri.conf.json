@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Recapture",
+  "version": "0.1.0",
+  "identifier": "com.recapture.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Recapture",
+        "width": 800,
+        "height": 620,
+        "minWidth": 720,
+        "minHeight": 600,
+        "center": true,
+        "contentProtected": true
+      }
+    ],
+    "security": {
+      "assetProtocol": { "enable": true, "scope": [] },
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' mediastream: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: https://*.googleusercontent.com; connect-src 'self' ipc: http://ipc.localhost https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "externalBin": ["binaries/ffmpeg"],
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/kazii2020/recapture/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZEQzU5OURFQjVERTI2QTcKUldTbkp0NjEzcG5GYlhvaXhFYndscUNjckdXU3JXMjYvd2JKdzlCeUNibEdoL2ZOSGx2Tlg5VlYK"
+    }
+  }
+}

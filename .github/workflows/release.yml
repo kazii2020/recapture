@@ -1,0 +1,64 @@
+# Recapture রিলিজ: একটা ভার্সন ট্যাগ (যেমন v0.1.1) push করলে Windows ইনস্টলার বানায়,
+# আপডেট ফাইল সই করে, আর GitHub Release-এ (draft) আপলোড করে — latest.json সহ, যা দিয়ে
+# চালু থাকা অ্যাপগুলো নিজে থেকে আপডেট খুঁজে পায়।
+#
+# লাগবে (Settings → Secrets and variables → Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           — .tauri/updater.key ফাইলের পুরো লেখা
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  — key-এর পাসওয়ার্ড (না দিলে খালি রাখুন)
+#   VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
+#   VITE_FIREBASE_APP_ID, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET  — .env-এর মানগুলো
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # চাইলে হাতে চালানো যায়
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write # Release তৈরি/আপলোডের জন্য
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      # .env git-এ নেই; secrets থেকে নতুন করে বানানো হয় (build.rs আর vite এটা পড়ে)
+      - name: Write .env from secrets
+        shell: bash
+        run: |
+          cat > .env <<EOF
+          VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
+          GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
+          EOF
+
+      - run: npm ci
+
+      - name: Build, sign & publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Recapture ${{ github.ref_name }}"
+          releaseBody: "ইনস্টল করতে নিচের setup.exe নামান। চালু থাকা অ্যাপ নিজে থেকেই আপডেটের খবর দেবে।"
+          releaseDraft: true # প্রকাশের আগে নিজে একবার দেখে নিতে পারবেন
+          prerelease: false
+          # tauri-action নিজেই latest.json + .sig বানিয়ে release-এ আপলোড করে

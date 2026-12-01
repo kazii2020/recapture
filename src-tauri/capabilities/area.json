@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "area",
+  "description": "অংশ বাছাইয়ের পর্দা আর রেকর্ডিংয়ের ফ্রেম: শুধু নিজের কমান্ড (app-এর command সব উইন্ডোতেই চলে) আর event",
+  "windows": ["area", "areaframe"],
+  "permissions": ["core:event:default"]
+}

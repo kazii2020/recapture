@@ -1,0 +1,5 @@
+# ৮টা job একসাথে চালালে `windows` crate compile করার সময় rustc-এর memory শেষ হয়ে যায়
+# (handle_alloc_error / STATUS_STACK_BUFFER_OVERRUN), আর পুরো PC hang হয়ে যায়।
+# ২টা job দিয়ে নিরাপদে compile হয়। RAM বেশি খালি থাকলে এই সংখ্যা বাড়ানো যায়।
+[build]
+jobs = 2

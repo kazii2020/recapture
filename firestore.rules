@@ -1,0 +1,161 @@
+rules_version = '2';
+
+// Recapture-এর নিরাপত্তা নিয়ম। Deploy: `npm run deploy:admin` (অথবা Firebase Console → Firestore → Rules)।
+//
+//   users/{uid}/...                 → ব্যবহারকারী নিজে পড়ে-লেখে; admin পড়তে আর মুছতে পারে
+//   feedback/{id}                   → ব্যবহারকারী নিজের feedback; admin সবগুলো
+//   feedback/{id}/messages/{mid}    → কথোপকথন (user ↔ admin)
+//   blocked/{uid}                   → admin block করলে; ব্যবহারকারী শুধু দেখতে পারে নিজে block কিনা
+//   admins/{email}                  → admin তালিকা (ছোট হাতের ইমেইল = ID)
+//
+// OWNER: সবসময় admin, admin তালিকা থেকে মোছা যায় না। বদলাতে হলে নিচের ইমেইল আর
+// admin/src/config.ts-এর OWNER_EMAIL দুটোই বদলাতে হবে।
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Google-এর যাচাই করা ইমেইল, ছোট হাতের অক্ষরে
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function verified() {
+      return signedIn() && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner() {
+      return verified() && myEmail() == "rahatberrylabs@gmail.com";
+    }
+
+    function isAdmin() {
+      return isOwner()
+        || (verified() && exists(/databases/$(database)/documents/admins/$(myEmail())));
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isBlocked() {
+      return signedIn() && exists(/databases/$(database)/documents/blocked/$(request.auth.uid));
+    }
+
+    function text(field, max) {
+      return request.resource.data[field] is string
+        && request.resource.data[field].size() > 0
+        && request.resource.data[field].size() <= max;
+    }
+
+    // ---- ব্যবহারকারীর নিজের ডেটা (প্রোফাইল, সেটিংস, কম্পিউটার)
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid) && !isBlocked();
+      allow delete: if isSelf(uid) || isAdmin();
+
+      match /{document=**} {
+        allow read: if isSelf(uid) || isAdmin();
+        allow create, update: if isSelf(uid) && !isBlocked();
+        allow delete: if isSelf(uid) || isAdmin();
+      }
+    }
+
+    // ---- block: শুধু admin বসাতে/তুলতে পারে
+    match /blocked/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ---- admin তালিকা
+    match /admins/{email} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && email == email.lower()
+        && request.resource.data.email == email
+        && text("name", 100)
+        && request.resource.data.role == "admin";
+      // নিজেকে মোছা যায় না (ভুল করে সবার access হারানো ঠেকাতে)
+      allow delete: if isAdmin() && email != myEmail();
+    }
+
+    // ---- feedback
+    match /feedback/{id} {
+      function mine() {
+        return signedIn() && resource.data.uid == request.auth.uid;
+      }
+
+      allow read: if isAdmin() || mine();
+
+      allow create: if signedIn() && !isBlocked()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == "open"
+        && request.resource.data.category in ["bug", "idea", "question", "other"]
+        && text("message", 4000);
+
+      // ব্যবহারকারী শুধু অবস্থার ঘরগুলো বদলাতে পারে (উত্তর দিলে, পড়লে); বার্তা বা মালিক নয়
+      allow update: if isAdmin()
+        || (mine() && !isBlocked()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["status", "updatedAt", "lastFrom", "userUnread", "adminUnread", "messageCount"])
+          && (request.resource.data.status == resource.data.status
+            || request.resource.data.status in ["open", "closed"]));
+
+      allow delete: if isAdmin() || mine();
+
+      match /messages/{mid} {
+        function owner() {
+          return get(/databases/$(database)/documents/feedback/$(id)).data.uid;
+        }
+        // লেখার পরের অবস্থা: প্রথম feedback-এ থ্রেড আর প্রথম বার্তা একই batch-এ তৈরি হয়,
+        // তখন get() থ্রেডটা খুঁজে পায় না (সেটা লেখার আগের অবস্থা দেখে)
+        function ownerAfter() {
+          return getAfter(/databases/$(database)/documents/feedback/$(id)).data.uid;
+        }
+
+        allow read: if isAdmin() || (signedIn() && owner() == request.auth.uid);
+
+        // লেখা ছাড়াও চলে, যদি ছবি থাকে (সর্বোচ্চ ৩টা)
+        function messageOk() {
+          let d = request.resource.data;
+          let images = d.get("attachments", []);
+          return d.text is string && d.text.size() <= 4000
+            && images is list && images.size() <= 3
+            && (d.text.size() > 0 || images.size() > 0);
+        }
+
+        allow create: if messageOk() && (
+          (isAdmin() && request.resource.data.from == "admin")
+          || (signedIn() && !isBlocked() && ownerAfter() == request.auth.uid
+              && request.resource.data.from == "user"));
+
+        allow delete: if isAdmin() || (signedIn() && owner() == request.auth.uid);
+      }
+
+      // ---- বার্তার ছবি (ছোট করা WebP, data URL)। বার্তার সাথে একই batch-এ লেখা হয়।
+      match /attachments/{aid} {
+        function owner() {
+          return get(/databases/$(database)/documents/feedback/$(id)).data.uid;
+        }
+        function ownerAfter() {
+          return getAfter(/databases/$(database)/documents/feedback/$(id)).data.uid;
+        }
+
+        allow read: if isAdmin() || (signedIn() && owner() == request.auth.uid);
+
+        // ~৬০০ KB ছবি base64-এ ~৮২০ হাজার অক্ষর; ডকুমেন্টের সীমা ১ MiB
+        allow create: if request.resource.data.data is string
+          && request.resource.data.data.size() <= 850000
+          && request.resource.data.data.matches("data:image/webp;base64,.*")
+          && (
+            (isAdmin() && request.resource.data.from == "admin")
+            || (signedIn() && !isBlocked() && ownerAfter() == request.auth.uid
+                && request.resource.data.from == "user"));
+
+        allow delete: if isAdmin() || (signedIn() && owner() == request.auth.uid);
+      }
+    }
+  }
+}

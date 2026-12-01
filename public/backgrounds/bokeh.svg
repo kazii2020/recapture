@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c1410"/>
+      <stop offset="1" stop-color="#2d1d12"/>
+    </linearGradient>
+    <filter id="b6"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="b14"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect width="640" height="640" fill="url(#bg)"/>
+  <g filter="url(#b14)" opacity="0.55">
+    <circle cx="90" cy="120" r="70" fill="#f59e0b"/>
+    <circle cx="540" cy="90" r="90" fill="#fbbf24"/>
+    <circle cx="600" cy="420" r="80" fill="#f97316"/>
+    <circle cx="60" cy="470" r="95" fill="#fcd34d"/>
+    <circle cx="330" cy="600" r="85" fill="#fb923c"/>
+  </g>
+  <g filter="url(#b6)" opacity="0.7">
+    <circle cx="210" cy="70" r="34" fill="#fde68a"/>
+    <circle cx="430" cy="200" r="28" fill="#fcd34d"/>
+    <circle cx="160" cy="300" r="24" fill="#fbbf24"/>
+    <circle cx="500" cy="560" r="38" fill="#fde68a"/>
+    <circle cx="260" cy="520" r="22" fill="#f59e0b"/>
+    <circle cx="590" cy="250" r="20" fill="#fef3c7"/>
+  </g>
+</svg>

@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+/* বাবল উইন্ডো স্বচ্ছ: শুধু গোল/চারকোনা ভিডিওটা দেখা যায় */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  @apply select-none antialiased;
+  font-family: "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+}
