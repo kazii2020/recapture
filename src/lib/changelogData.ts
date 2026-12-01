@@ -19,10 +19,10 @@ export interface Release {
 /** নতুন রিলিজ আগে */
 export const RELEASES: Release[] = [
   {
-    "version": "0.1.0",
+    "version": "0.1.1",
     "date": "2026-12-01",
     "summary": {
-      "en": "The first release of Recapture v0.1.0.",
+      "en": "The first release of Recapture v0.1.1.",
       "bn": "Recapture-এর প্রথম রিলিজ।"
     },
     "items": [

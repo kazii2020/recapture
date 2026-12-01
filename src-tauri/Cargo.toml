@@ -1,6 +1,6 @@
 [package]
 name = "recapture"
-version = "0.1.0"
+version = "0.1.1"
 description = "Recapture — screen recorder"
 authors = ["you"]
 edition = "2024"

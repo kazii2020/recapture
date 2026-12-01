@@ -2,9 +2,9 @@
 
 এই ফাইলটা হাতে লিখবেন না — `changelog.json` বদলে `npm run changelog` চালান।
 
-## v0.1.0 — 2026-12-01
+## v0.1.1 — 2026-12-01
 
-The first release of Recapture v0.1.0.
+The first release of Recapture v0.1.1.
 
 ### New
 - Record the whole screen, a selected area, or a single window.

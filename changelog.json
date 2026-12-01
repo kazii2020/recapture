@@ -2,10 +2,10 @@
   "$comment": "প্রতিটা রিলিজের একমাত্র উৎস। এখানে লিখুন, তারপর `npm run changelog` চালান — CHANGELOG.md, অ্যাপের 'নতুন কী আছে' পর্দা আর GitHub Release-এর লেখা সবই এখান থেকে তৈরি হয়। নতুন রিলিজ সবার উপরে যোগ করুন। type: new | improved | fixed",
   "releases": [
     {
-      "version": "0.1.0",
+      "version": "0.1.1",
       "date": "2026-12-01",
       "summary": {
-        "en": "The first release of Recapture v0.1.0.",
+        "en": "The first release of Recapture v0.1.1.",
         "bn": "Recapture-এর প্রথম রিলিজ।"
       },
       "items": [
