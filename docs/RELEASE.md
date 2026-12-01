@@ -23,7 +23,7 @@ Repo → **Settings → Secrets and variables → Actions** → New repository s
 | Secret | মান |
 |---|---|
 | `TAURI_SIGNING_PRIVATE_KEY` | `.tauri/updater.key` ফাইলের পুরো লেখা |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | key-এর পাসওয়ার্ড (এই key-এ নেই → খালি রাখুন) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | key-এর পাসওয়ার্ড (এই key-এ নেই → যোগ করার দরকার নেই) |
 | `VITE_FIREBASE_API_KEY` | `.env`-এর মান |
 | `VITE_FIREBASE_AUTH_DOMAIN` | `.env`-এর মান |
 | `VITE_FIREBASE_PROJECT_ID` | `.env`-এর মান |
@@ -31,19 +31,44 @@ Repo → **Settings → Secrets and variables → Actions** → New repository s
 | `GOOGLE_CLIENT_ID` | `.env`-এর মান |
 | `GOOGLE_CLIENT_SECRET` | `.env`-এর মান |
 
+## রিলিজ নোট কোথায় লেখা হয়
+
+সব রিলিজের তালিকা একটা জায়গাতেই: **`changelog.json`**। সেখানে প্রতিটা আইটেমের একটা `type`
+থাকে (`new` / `improved` / `fixed`) আর ইংরেজি-বাংলা দুই ভাষার লেখা।
+
+`npm run changelog` চালালে ওই একটা ফাইল থেকেই তৈরি হয় —
+
+| কোথায় যায় | কী |
+|---|---|
+| `CHANGELOG.md` | repo-তে পড়ার জন্য পুরো তালিকা |
+| `src/lib/changelogData.ts` | অ্যাপের ভেতরের **"নতুন কী আছে"** পর্দা (অফলাইনেও চলে) |
+| GitHub Release-এর লেখা | CI নিজে `scripts/changelog.mjs notes` চালিয়ে বসায় |
+| `latest.json`-এর `notes` | tauri-action release-এর লেখাটাই এখানে বসায় |
+
+অ্যাপে এটা তিন জায়গায় দেখা যায়: আপডেট banner-এর **"নতুন কী আছে"** বোতামে (তখন এখনো
+ইনস্টল হয়নি এমন ভার্সনের লেখা `latest.json` থেকে), আপডেটের পর নতুন ভার্সনে প্রথমবার খুললে
+নিজে থেকেই একবার, আর "সমস্যা খুঁজুন" পর্দার নিচের ভার্সন নম্বরে ক্লিক করলে।
+
+`npm run build` নিজেই আগে `changelog` চালায়, তাই generated ফাইলগুলো পুরোনো থেকে যায় না।
+
 ## নতুন ভার্সন ছাড়া
 
-1. তিন জায়গায় একই ভার্সন বসান: `src-tauri/tauri.conf.json`, `package.json`,
+1. `changelog.json`-এর **সবার উপরে** নতুন রিলিজের এন্ট্রি লিখুন (version, date, items)।
+2. তিন জায়গায় একই ভার্সন বসান: `src-tauri/tauri.conf.json`, `package.json`,
    `src-tauri/Cargo.toml` (`version = "0.1.1"`)।
-2. commit করুন, তারপর ট্যাগ দিয়ে push করুন:
+3. `npm run changelog && npm run release:check` — শেষেরটা দেখে নেয় ভার্সন আর নোট মিলছে কিনা।
+4. commit করুন, তারপর ট্যাগ দিয়ে push করুন:
    ```sh
    git commit -am "v0.1.1"
    git tag v0.1.1
    git push origin main --tags
    ```
-3. GitHub Actions ইনস্টলার বানিয়ে একটা **draft** release তৈরি করবে।
-4. Repo → Releases → draft-টা দেখে **Publish** করুন। প্রকাশের পরই চালু থাকা অ্যাপগুলো
+5. GitHub Actions ইনস্টলার বানিয়ে একটা **draft** release তৈরি করবে, লেখাসহ।
+6. Repo → Releases → draft-টা দেখে **Publish** করুন। প্রকাশের পরই চালু থাকা অ্যাপগুলো
    পরের চালুতে আপডেটের খবর পাবে।
+
+> `changelog.json`-এ এন্ট্রি না থাকলে CI `Check release notes` ধাপেই থেমে যাবে — তাই
+> লেখা ছাড়া কোনো রিলিজ বেরোতে পারে না।
 
 ## হাতে (CI ছাড়া) রিলিজ করতে চাইলে
 

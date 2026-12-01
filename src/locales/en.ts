@@ -136,6 +136,22 @@ export const en = {
     later: "Later",
     downloading: "Downloading the update…",
     installing: "Installing…",
+    whatsNew: "What's new",
+  },
+
+  whatsNew: {
+    title: "What's new",
+    version: (version: string) => `Version ${version}`,
+    incoming: (version: string) => `Coming in version ${version}`,
+    installed: "Installed",
+    earlier: "Earlier versions",
+    none: "No release notes for this version.",
+    close: "Close",
+    types: {
+      new: "New",
+      improved: "Improvements",
+      fixed: "Fixes",
+    },
   },
 
   countdown: {
@@ -396,11 +412,24 @@ export const en = {
     exporting: (speed: string) => `Saving at ${speed}…`,
     exportingHint: "Your original recording stays safe until this finishes.",
     cancel: "Cancel",
+    shape: "Video shape",
+    shapeOriginal: "Original 16:9",
+    shapeReels: "Reels 9:16",
+    fitWhole: "Whole frame",
+    fitFill: "Fill frame",
+    fitWholeHint: "Nothing is cut off — blurred bars fill the top and bottom.",
+    fitFillHint: "Fills the tall frame — the left and right edges are cut off.",
+    reelsNote: "1080×1920. Your original file is kept.",
+    saveReels: "Save as Reels",
+    exportingReels: "Making the Reels version…",
+    exportingReelsHint:
+      "The video is being made again in 9:16, so this takes a little longer. Your original file is kept.",
   },
 
   result: {
     saved: "Recording saved",
     savedAt: (speed: string) => `Saved at ${speed} speed`,
+    savedReels: "Reels 9:16",
     duration: "Duration",
     size: "Size",
     play: "Play",

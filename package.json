@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "npm run changelog && tsc && vite build",
+    "changelog": "node scripts/changelog.mjs build",
+    "release:check": "node scripts/changelog.mjs check",
+    "release:notes": "node scripts/changelog.mjs notes",
     "preview": "vite preview",
     "tauri": "tauri",
     "admin": "vite --config vite.admin.config.ts",

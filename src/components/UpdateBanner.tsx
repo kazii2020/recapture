@@ -14,6 +14,7 @@ export function UpdateBanner() {
   const progress = useApp((s) => s.updateProgress);
   const install = useApp((s) => s.installUpdate);
   const dismiss = useApp((s) => s.dismissUpdate);
+  const setChangelogOpen = useApp((s) => s.setChangelogOpen);
   if (!update) return null;
 
   const downloading = state === "downloading";
@@ -33,6 +34,14 @@ export function UpdateBanner() {
         <Spinner className="h-4 w-4 border-2" />
       ) : (
         <>
+          {update.notes && (
+            <button
+              onClick={() => setChangelogOpen(true)}
+              className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-sky-200 underline-offset-2 transition hover:bg-sky-900/60 hover:text-white hover:underline"
+            >
+              {t.update.whatsNew}
+            </button>
+          )}
           <button
             onClick={() => void install()}
             className="shrink-0 rounded-lg bg-sky-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-sky-500"

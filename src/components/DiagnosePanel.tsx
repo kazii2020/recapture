@@ -47,6 +47,7 @@ export function DiagnosePanel() {
   const refreshDevices = useApp((s) => s.refreshDevices);
   const applyAudio = useApp((s) => s.applyAudio);
   const setFeedbackOpen = useApp((s) => s.setFeedbackOpen);
+  const setChangelogOpen = useApp((s) => s.setChangelogOpen);
   const [report, setReport] = useState<PreflightReport | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
@@ -345,9 +346,16 @@ export function DiagnosePanel() {
           >
             {t.diagnose.tellUs}
           </button>
-          <p className="min-w-0 flex-1 truncate text-right text-[11px] text-slate-600">
+          <button
+            onClick={() => {
+              setOpen(false);
+              setChangelogOpen(true);
+            }}
+            title={t.whatsNew.title}
+            className="min-w-0 flex-1 truncate text-right text-[11px] text-slate-500 underline-offset-2 transition hover:text-slate-200 hover:underline"
+          >
             {version && num(`v${version}`)}
-          </p>
+          </button>
         </div>
       </div>
     </div>

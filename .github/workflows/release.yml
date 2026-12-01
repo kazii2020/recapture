@@ -49,6 +49,26 @@ jobs:
 
       - run: npm ci
 
+      # changelog.json-এ এই ভার্সনের এন্ট্রি আছে কিনা — না থাকলে এখানেই থামে
+      - name: Check release notes
+        shell: bash
+        run: node scripts/changelog.mjs check
+
+      # রিলিজের লেখা changelog.json থেকেই আসে; tauri-action এটাই latest.json-এর
+      # `notes`-এ বসায়, আর অ্যাপ সেটা আপডেট banner-এ দেখায়
+      - name: Build release notes
+        id: notes
+        shell: bash
+        run: |
+          {
+            echo 'body<<CHANGELOG_EOF'
+            node scripts/changelog.mjs notes
+            echo ''
+            echo '---'
+            echo 'ইনস্টল করতে নিচের setup.exe নামান। চালু থাকা অ্যাপ নিজে থেকেই আপডেটের খবর দেবে।'
+            echo CHANGELOG_EOF
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build, sign & publish release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -58,7 +78,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Recapture ${{ github.ref_name }}"
-          releaseBody: "ইনস্টল করতে নিচের setup.exe নামান। চালু থাকা অ্যাপ নিজে থেকেই আপডেটের খবর দেবে।"
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true # প্রকাশের আগে নিজে একবার দেখে নিতে পারবেন
           prerelease: false
           # tauri-action নিজেই latest.json + .sig বানিয়ে release-এ আপলোড করে

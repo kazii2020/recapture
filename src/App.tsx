@@ -19,6 +19,7 @@ import { LibraryButton, LibraryPanel } from "./components/LibraryPanel";
 import { DiagnosePanel } from "./components/DiagnosePanel";
 import { ReportPanel } from "./components/ReportCard";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { WhatsNewPanel } from "./components/WhatsNewPanel";
 
 export default function App() {
   const phase = useApp((s) => s.phase);
@@ -91,6 +92,7 @@ export default function App() {
       <LibraryPanel />
       <DiagnosePanel />
       <ReportPanel />
+      <WhatsNewPanel />
       <CountdownOverlay />
     </div>
   );

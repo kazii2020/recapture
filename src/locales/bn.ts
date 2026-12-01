@@ -137,6 +137,22 @@ export const bn: Strings = {
     later: "পরে",
     downloading: "আপডেট নামছে…",
     installing: "ইনস্টল হচ্ছে…",
+    whatsNew: "নতুন কী আছে",
+  },
+
+  whatsNew: {
+    title: "নতুন কী আছে",
+    version: (version: string) => `${version} ভার্সন`,
+    incoming: (version: string) => `${version} ভার্সনে আসছে`,
+    installed: "এখন চলছে",
+    earlier: "আগের ভার্সনগুলো",
+    none: "এই ভার্সনের রিলিজ নোট নেই।",
+    close: "বন্ধ করুন",
+    types: {
+      new: "নতুন",
+      improved: "উন্নতি",
+      fixed: "ঠিক করা হয়েছে",
+    },
   },
 
   countdown: {
@@ -397,11 +413,24 @@ export const bn: Strings = {
     exporting: (speed: string) => `${speed} স্পিডে সেভ হচ্ছে…`,
     exportingHint: "এটা শেষ না হওয়া পর্যন্ত আসল রেকর্ডিং নিরাপদ থাকবে।",
     cancel: "বাতিল",
+    shape: "ভিডিওর আকৃতি",
+    shapeOriginal: "আসল ১৬:৯",
+    shapeReels: "রিলস ৯:১৬",
+    fitWhole: "পুরো ছবি",
+    fitFill: "ভরে দিন",
+    fitWholeHint: "কিছুই কাটা পড়বে না — উপরে-নিচে ঝাপসা অংশ থাকবে।",
+    fitFillHint: "লম্বা ফ্রেম ভরে যাবে — ডানে-বাঁয়ে কিছুটা কাটা পড়বে।",
+    reelsNote: "১০৮০×১৯২০। আসল ফাইলটা থেকে যাবে।",
+    saveReels: "রিলস হিসেবে সেভ করুন",
+    exportingReels: "রিলস ভার্সন তৈরি হচ্ছে…",
+    exportingReelsHint:
+      "ভিডিওটা ৯:১৬ আকৃতিতে নতুন করে তৈরি হচ্ছে, তাই একটু সময় লাগবে। আসল ফাইলটা থেকে যাবে।",
   },
 
   result: {
     saved: "রেকর্ডিং সেভ হয়েছে",
     savedAt: (speed: string) => `${speed} স্পিডে সেভ হয়েছে`,
+    savedReels: "রিলস ৯:১৬",
     duration: "সময়",
     size: "সাইজ",
     play: "চালিয়ে দেখুন",

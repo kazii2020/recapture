@@ -8,6 +8,7 @@
 // তারপর bundle/nsis/ থেকে তিনটে ফাইল GitHub Release-এ আপলোড করুন:
 //   *-setup.exe, *-setup.exe.sig, latest.json
 
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -16,7 +17,13 @@ const BUNDLE_DIR = "src-tauri/target/release/bundle/nsis";
 
 const conf = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
 const version = conf.version;
-const notes = process.argv[2] ?? `Recapture ${version}`;
+
+// নিজে লেখা না দিলে changelog.json থেকেই রিলিজ নোট (CI-ও এটাই করে)
+const notes =
+  process.argv[2] ??
+  execFileSync(process.execPath, ["scripts/changelog.mjs", "notes", version], {
+    encoding: "utf8",
+  });
 
 const files = readdirSync(BUNDLE_DIR);
 const installer = files.find((f) => f.endsWith("-setup.exe"));
