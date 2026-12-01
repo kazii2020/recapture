@@ -22,7 +22,7 @@ export const RELEASES: Release[] = [
     "version": "0.1.0",
     "date": "2026-12-01",
     "summary": {
-      "en": "The first release of Recapture.",
+      "en": "The first release of Recapture v0.1.0.",
       "bn": "Recapture-এর প্রথম রিলিজ।"
     },
     "items": [

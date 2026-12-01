@@ -4,7 +4,7 @@
 
 ## v0.1.0 — 2026-12-01
 
-The first release of Recapture.
+The first release of Recapture v0.1.0.
 
 ### New
 - Record the whole screen, a selected area, or a single window.
