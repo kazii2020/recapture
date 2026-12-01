@@ -3,6 +3,10 @@
 Recapture চালু থাকা অবস্থায় নিজে থেকে GitHub Releases-এ নতুন ভার্সন খোঁজে, signature
 যাচাই করে, আর ব্যবহারকারীকে "আপডেট করে রিস্টার্ট" বোতাম দেখায়।
 
+# ADMIN WEBSITE
+
+https://screen-recorder-b7a54.web.app
+
 ## কীভাবে কাজ করে
 
 1. প্রতিটা রিলিজে থাকে: Windows ইনস্টলার (`*-setup.exe`), তার signature (`*-setup.exe.sig`),
@@ -20,16 +24,16 @@ Recapture চালু থাকা অবস্থায় নিজে থে
 
 Repo → **Settings → Secrets and variables → Actions** → New repository secret, এগুলো যোগ করুন:
 
-| Secret | মান |
-|---|---|
-| `TAURI_SIGNING_PRIVATE_KEY` | `.tauri/updater.key` ফাইলের পুরো লেখা |
+| Secret                               | মান                                                   |
+| ------------------------------------ | ----------------------------------------------------- |
+| `TAURI_SIGNING_PRIVATE_KEY`          | `.tauri/updater.key` ফাইলের পুরো লেখা                 |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | key-এর পাসওয়ার্ড (এই key-এ নেই → যোগ করার দরকার নেই) |
-| `VITE_FIREBASE_API_KEY` | `.env`-এর মান |
-| `VITE_FIREBASE_AUTH_DOMAIN` | `.env`-এর মান |
-| `VITE_FIREBASE_PROJECT_ID` | `.env`-এর মান |
-| `VITE_FIREBASE_APP_ID` | `.env`-এর মান |
-| `GOOGLE_CLIENT_ID` | `.env`-এর মান |
-| `GOOGLE_CLIENT_SECRET` | `.env`-এর মান |
+| `VITE_FIREBASE_API_KEY`              | `.env`-এর মান                                         |
+| `VITE_FIREBASE_AUTH_DOMAIN`          | `.env`-এর মান                                         |
+| `VITE_FIREBASE_PROJECT_ID`           | `.env`-এর মান                                         |
+| `VITE_FIREBASE_APP_ID`               | `.env`-এর মান                                         |
+| `GOOGLE_CLIENT_ID`                   | `.env`-এর মান                                         |
+| `GOOGLE_CLIENT_SECRET`               | `.env`-এর মান                                         |
 
 ## রিলিজ নোট কোথায় লেখা হয়
 
@@ -38,12 +42,12 @@ Repo → **Settings → Secrets and variables → Actions** → New repository s
 
 `npm run changelog` চালালে ওই একটা ফাইল থেকেই তৈরি হয় —
 
-| কোথায় যায় | কী |
-|---|---|
-| `CHANGELOG.md` | repo-তে পড়ার জন্য পুরো তালিকা |
+| কোথায় যায়                | কী                                                    |
+| -------------------------- | ----------------------------------------------------- |
+| `CHANGELOG.md`             | repo-তে পড়ার জন্য পুরো তালিকা                        |
 | `src/lib/changelogData.ts` | অ্যাপের ভেতরের **"নতুন কী আছে"** পর্দা (অফলাইনেও চলে) |
-| GitHub Release-এর লেখা | CI নিজে `scripts/changelog.mjs notes` চালিয়ে বসায় |
-| `latest.json`-এর `notes` | tauri-action release-এর লেখাটাই এখানে বসায় |
+| GitHub Release-এর লেখা     | CI নিজে `scripts/changelog.mjs notes` চালিয়ে বসায়   |
+| `latest.json`-এর `notes`   | tauri-action release-এর লেখাটাই এখানে বসায়           |
 
 অ্যাপে এটা তিন জায়গায় দেখা যায়: আপডেট banner-এর **"নতুন কী আছে"** বোতামে (তখন এখনো
 ইনস্টল হয়নি এমন ভার্সনের লেখা `latest.json` থেকে), আপডেটের পর নতুন ভার্সনে প্রথমবার খুললে

@@ -13,7 +13,19 @@ import {
   type UserProfile,
 } from "../firebase";
 import { BanIcon, SearchIcon } from "../icons";
-import { ago, Avatar, Badge, Button, dateTime, Empty, ErrorNote, Input, useConfirm } from "../ui";
+import {
+  ago,
+  Avatar,
+  Badge,
+  Button,
+  dateTime,
+  Empty,
+  ErrorNote,
+  Input,
+  PageHeader,
+  Segmented,
+  useConfirm,
+} from "../ui";
 
 type Filter = "all" | "active" | "blocked";
 
@@ -62,26 +74,26 @@ export function UsersPage({
   return (
     <div className="flex min-h-0 flex-1">
       <section className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-900 p-4">
-          <h1 className="text-lg font-semibold">Users</h1>
-          <div className="flex gap-1">
-            {(["all", "active", "blocked"] as Filter[]).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFilter(f)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition ${
-                  filter === f ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"
-                }`}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
+        <PageHeader title="Users" subtitle="Everyone signed in to Recapture.">
+          <Segmented
+            value={filter}
+            options={[
+              { key: "all", label: "All" },
+              { key: "active", label: "Active" },
+              { key: "blocked", label: "Blocked" },
+            ]}
+            onChange={setFilter}
+          />
           <div className="relative ml-auto w-72">
-            <SearchIcon className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-500" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or email" className="pl-9" />
+            <SearchIcon className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-faint" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name or email"
+              className="pl-9"
+            />
           </div>
-        </div>
+        </PageHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {users === null ? (
@@ -90,7 +102,7 @@ export function UsersPage({
             <Empty title="No users found" />
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-slate-950 text-xs text-slate-500 uppercase">
+              <thead className="sticky top-0 bg-bg text-xs text-faint uppercase">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">User</th>
                   <th className="px-4 py-2.5 font-medium">Joined</th>
@@ -104,22 +116,22 @@ export function UsersPage({
                   <tr
                     key={u.uid}
                     onClick={() => setSelectedUid(u.uid)}
-                    className={`cursor-pointer border-t border-slate-900 transition ${
-                      selectedUid === u.uid ? "bg-slate-800/60" : "hover:bg-slate-900"
+                    className={`cursor-pointer border-t border-line transition ${
+                      selectedUid === u.uid ? "bg-rose-600/10 dark:bg-rose-500/10" : "hover:bg-surface"
                     }`}
                   >
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
                         <Avatar name={u.name} photoUrl={u.photoUrl} />
                         <div className="min-w-0">
-                          <div className="truncate font-medium text-slate-100">{u.name}</div>
-                          <div className="truncate text-xs text-slate-500">{u.email}</div>
+                          <div className="truncate font-medium text-ink">{u.name}</div>
+                          <div className="truncate text-xs text-faint">{u.email}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 text-slate-400">{dateTime(u.createdAt)}</td>
-                    <td className="px-4 py-2.5 text-slate-400">{ago(u.lastLoginAt)}</td>
-                    <td className="px-4 py-2.5 text-slate-400 tabular-nums">{feedbackCount.get(u.uid) ?? 0}</td>
+                    <td className="px-4 py-2.5 text-muted">{dateTime(u.createdAt)}</td>
+                    <td className="px-4 py-2.5 text-muted">{ago(u.lastLoginAt)}</td>
+                    <td className="px-4 py-2.5 text-muted tabular-nums">{feedbackCount.get(u.uid) ?? 0}</td>
                     <td className="px-4 py-2.5">
                       {blockedMap.has(u.uid) ? <Badge tone="rose">Blocked</Badge> : <Badge tone="emerald">Active</Badge>}
                     </td>
@@ -130,20 +142,20 @@ export function UsersPage({
                     <tr
                       key={b.uid}
                       onClick={() => setSelectedUid(b.uid)}
-                      className="cursor-pointer border-t border-slate-900 hover:bg-slate-900"
+                      className="cursor-pointer border-t border-line hover:bg-surface"
                     >
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-3">
                           <Avatar name={b.email} />
                           <div className="min-w-0">
-                            <div className="truncate font-medium text-slate-400">(data deleted)</div>
-                            <div className="truncate text-xs text-slate-500">{b.email}</div>
+                            <div className="truncate font-medium text-muted">(data deleted)</div>
+                            <div className="truncate text-xs text-faint">{b.email}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-slate-500">—</td>
-                      <td className="px-4 py-2.5 text-slate-500">—</td>
-                      <td className="px-4 py-2.5 text-slate-500">—</td>
+                      <td className="px-4 py-2.5 text-faint">—</td>
+                      <td className="px-4 py-2.5 text-faint">—</td>
+                      <td className="px-4 py-2.5 text-faint">—</td>
                       <td className="px-4 py-2.5">
                         <Badge tone="rose">Blocked</Badge>
                       </td>
@@ -198,14 +210,14 @@ function UserDrawer({
   }, [user.uid, hasData]);
 
   return (
-    <aside className="flex w-[380px] shrink-0 flex-col border-l border-slate-900 bg-slate-950">
-      <div className="flex items-center gap-3 border-b border-slate-900 p-4">
+    <aside className="flex w-[380px] shrink-0 flex-col border-l border-line bg-surface">
+      <div className="flex items-center gap-3 border-b border-line p-4">
         <Avatar name={user.name} photoUrl={user.photoUrl} size={44} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{user.name}</div>
-          <div className="truncate text-sm text-slate-400">{user.email}</div>
+          <div className="truncate text-sm text-muted">{user.email}</div>
         </div>
-        <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Close">
+        <button onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Close">
           <CloseIcon />
         </button>
       </div>
@@ -234,20 +246,20 @@ function UserDrawer({
 
         {hasData && (
           <div>
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Computers</h3>
+            <h3 className="mb-2 text-xs font-semibold tracking-wide text-faint uppercase">Computers</h3>
             {!details ? (
-              <p className="text-slate-500">Loading…</p>
+              <p className="text-faint">Loading…</p>
             ) : details.devices.length === 0 ? (
-              <p className="text-slate-500">No computers yet.</p>
+              <p className="text-faint">No computers yet.</p>
             ) : (
               <ul className="space-y-2">
                 {details.devices.map((d) => (
-                  <li key={d.id} className="rounded-xl border border-slate-900 bg-slate-900/50 p-3">
+                  <li key={d.id} className="rounded-xl border border-line bg-bg p-3">
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{d.computerName || "Unnamed PC"}</span>
-                      <span className="text-xs text-slate-500">{ago(d.lastUsedAt)}</span>
+                      <span className="text-xs text-faint">{ago(d.lastUsedAt)}</span>
                     </div>
-                    <div className="mt-1 space-y-0.5 text-xs text-slate-400">
+                    <div className="mt-1 space-y-0.5 text-xs text-muted">
                       {d.config.machine?.encoderLabel && <div>Encoder: {d.config.machine.encoderLabel}</div>}
                       {d.config.machine?.capture && <div>Capture: {d.config.machine.capture}</div>}
                       {d.config.micDeviceName && <div className="truncate">Mic: {d.config.micDeviceName}</div>}
@@ -261,12 +273,12 @@ function UserDrawer({
 
         {details?.prefs && (
           <div>
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Settings</h3>
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl border border-slate-900 bg-slate-900/50 p-3 text-xs">
+            <h3 className="mb-2 text-xs font-semibold tracking-wide text-faint uppercase">Settings</h3>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl border border-line bg-bg p-3 text-xs">
               {Object.entries(details.prefs).map(([k, v]) => (
                 <div key={k} className="contents">
-                  <dt className="text-slate-500">{k}</dt>
-                  <dd className="truncate text-slate-300">{String(v)}</dd>
+                  <dt className="text-faint">{k}</dt>
+                  <dd className="truncate text-muted">{String(v)}</dd>
                 </div>
               ))}
             </dl>
@@ -274,9 +286,9 @@ function UserDrawer({
         )}
       </div>
 
-      <div className="space-y-2 border-t border-slate-900 p-4">
+      <div className="space-y-2 border-t border-line p-4">
         {protectedUser ? (
-          <p className="text-xs text-slate-500">You can't block or delete your own account or the owner.</p>
+          <p className="text-xs text-faint">You can't block or delete your own account or the owner.</p>
         ) : block ? (
           <Button
             className="w-full"
@@ -348,9 +360,9 @@ function UserDrawer({
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-900 bg-slate-900/50 p-2.5">
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="mt-0.5 truncate text-slate-200">{value}</dd>
+    <div className="rounded-xl border border-line bg-bg p-2.5">
+      <dt className="text-xs text-faint">{label}</dt>
+      <dd className="mt-0.5 truncate text-ink">{value}</dd>
     </div>
   );
 }

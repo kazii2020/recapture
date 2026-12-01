@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { SendIcon, TrashIcon } from "../../../src/components/Icons";
-import { AttachButton, MessageImages, PendingStrip, usePendingAttachments } from "../../../src/components/Attachments";
-import { imagesFromPaste, MAX_ATTACHMENTS, prepareAttachment, type AttachmentRef } from "../../../src/lib/attachments";
+import { MessageIcon, SendIcon, TrashIcon } from "../../../src/components/Icons";
+import {
+  AttachButton,
+  MessageImages,
+  PendingStrip,
+  usePendingAttachments,
+} from "../../../src/components/Attachments";
+import {
+  imagesFromPaste,
+  MAX_ATTACHMENTS,
+  prepareAttachment,
+  type AttachmentRef,
+} from "../../../src/lib/attachments";
 import {
   deleteFeedback,
   errorText,
@@ -16,7 +26,18 @@ import {
   type Message,
 } from "../firebase";
 import { SearchIcon } from "../icons";
-import { ago, Avatar, Badge, Button, dateTime, Empty, ErrorNote, Input, useConfirm } from "../ui";
+import {
+  ago,
+  Avatar,
+  Badge,
+  Button,
+  dateTime,
+  Empty,
+  ErrorNote,
+  Input,
+  Segmented,
+  useConfirm,
+} from "../ui";
 
 type Filter = "all" | "unread" | FeedbackStatus;
 
@@ -60,11 +81,14 @@ export function FeedbackPage({ me, items }: { me: Me; items: Feedback[] | null }
 
   return (
     <div className="flex min-h-0 flex-1">
-      <section className="flex w-96 shrink-0 flex-col border-r border-slate-900">
-        <div className="space-y-3 border-b border-slate-900 p-4">
-          <h1 className="text-lg font-semibold">Feedback</h1>
+      <section className="flex w-96 shrink-0 flex-col border-r border-line bg-surface">
+        <div className="space-y-3 border-b border-line p-4">
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-base font-semibold">Feedback</h1>
+            <span className="text-xs text-faint">{visible.length} shown</span>
+          </div>
           <div className="relative">
-            <SearchIcon className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-500" />
+            <SearchIcon className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-faint" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -72,19 +96,7 @@ export function FeedbackPage({ me, items }: { me: Me; items: Feedback[] | null }
               className="pl-9"
             />
           </div>
-          <div className="flex flex-wrap gap-1">
-            {FILTERS.map((f) => (
-              <button
-                key={f.key}
-                onClick={() => setFilter(f.key)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                  filter === f.key ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <Segmented value={filter} options={FILTERS} onChange={setFilter} className="flex-wrap" />
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -98,25 +110,37 @@ export function FeedbackPage({ me, items }: { me: Me; items: Feedback[] | null }
                 <li key={f.id}>
                   <button
                     onClick={() => setSelectedId(f.id)}
-                    className={`flex w-full gap-3 border-b border-slate-900 px-4 py-3 text-left transition ${
-                      selectedId === f.id ? "bg-slate-800/70" : "hover:bg-slate-900"
+                    className={`flex w-full gap-3 border-b border-line px-4 py-3 text-left transition ${
+                      selectedId === f.id
+                        ? "bg-rose-600/10 dark:bg-rose-500/10"
+                        : "hover:bg-raised"
                     }`}
                   >
                     <Avatar name={f.name} photoUrl={f.photoUrl} size={36} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className={`truncate text-sm ${f.adminUnread ? "font-semibold text-white" : "text-slate-200"}`}>
+                        <span
+                          className={`truncate text-sm ${f.adminUnread ? "font-semibold text-ink" : "text-ink"}`}
+                        >
                           {f.name || f.email}
                         </span>
-                        <span className="ml-auto shrink-0 text-xs text-slate-500">{ago(f.updatedAt)}</span>
+                        <span className="ml-auto shrink-0 text-xs text-faint">
+                          {ago(f.updatedAt)}
+                        </span>
                       </div>
-                      <p className={`mt-0.5 truncate text-sm ${f.adminUnread ? "text-slate-200" : "text-slate-500"}`}>
+                      <p
+                        className={`mt-0.5 truncate text-sm ${f.adminUnread ? "text-muted" : "text-faint"}`}
+                      >
                         {f.message}
                       </p>
                       <div className="mt-1.5 flex items-center gap-1.5">
-                        <Badge tone={CATEGORY[f.category]?.tone}>{CATEGORY[f.category]?.label ?? f.category}</Badge>
+                        <Badge tone={CATEGORY[f.category]?.tone}>
+                          {CATEGORY[f.category]?.label ?? f.category}
+                        </Badge>
                         <StatusBadge status={f.status} />
-                        {f.adminUnread && <span className="ml-auto h-2 w-2 rounded-full bg-rose-500" />}
+                        {f.adminUnread && (
+                          <span className="ml-auto h-2 w-2 rounded-full bg-rose-500" />
+                        )}
                       </div>
                     </div>
                   </button>
@@ -130,8 +154,12 @@ export function FeedbackPage({ me, items }: { me: Me; items: Feedback[] | null }
       {selected ? (
         <Conversation key={selected.id} me={me} item={selected} onDeleted={() => setSelectedId(null)} />
       ) : (
-        <div className="flex flex-1 items-center justify-center">
-          <Empty title="Select a conversation" hint="Replies you send appear in the user's Recapture app." />
+        <div className="flex flex-1 items-center justify-center bg-bg">
+          <Empty
+            icon={<MessageIcon className="h-5 w-5" />}
+            title="Select a conversation"
+            hint="Replies you send appear straight away in the user's Recapture app."
+          />
         </div>
       )}
     </div>
@@ -161,13 +189,14 @@ function Conversation({ me, item, onDeleted }: { me: Me; item: Feedback; onDelet
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
+  const canSend = (!!reply.trim() || images.items.length > 0) && !sending && !images.busy;
+
   const send = async () => {
-    const text = reply.trim();
-    if ((!text && !images.items.length) || sending || images.busy) return;
+    if (!canSend) return;
     setSending(true);
     setError(null);
     try {
-      await replyAsAdmin(me, item.id, text, images.items);
+      await replyAsAdmin(me, item.id, reply.trim(), images.items);
       setReply("");
       images.clear();
     } catch (e) {
@@ -186,8 +215,8 @@ function Conversation({ me, item, onDeleted }: { me: Me; item: Feedback; onDelet
   };
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col">
-      <header className="flex items-start gap-3 border-b border-slate-900 px-5 py-4">
+    <section className="flex min-w-0 flex-1 flex-col bg-bg">
+      <header className="flex items-start gap-3 border-b border-line bg-surface px-5 py-3.5">
         <Avatar name={item.name} photoUrl={item.photoUrl} size={40} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -195,8 +224,8 @@ function Conversation({ me, item, onDeleted }: { me: Me; item: Feedback; onDelet
             <Badge tone={CATEGORY[item.category]?.tone}>{CATEGORY[item.category]?.label}</Badge>
             <StatusBadge status={item.status} />
           </div>
-          <div className="mt-0.5 truncate text-sm text-slate-400">{item.email}</div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-0.5 truncate text-sm text-muted">{item.email}</div>
+          <div className="mt-1 text-xs text-faint">
             {dateTime(item.createdAt)}
             {item.appVersion && ` · v${item.appVersion}`}
             {item.computerName && ` · ${item.computerName}`}
@@ -212,10 +241,14 @@ function Conversation({ me, item, onDeleted }: { me: Me; item: Feedback; onDelet
           <Button
             kind="danger"
             aria-label="Delete conversation"
+            title="Delete conversation"
             onClick={() =>
               confirm.ask(
                 "Delete this conversation?",
-                <p>The feedback and all replies will be deleted for everyone, including the user. This can't be undone.</p>,
+                <p>
+                  The feedback and all replies will be deleted for everyone, including the user.
+                  This can't be undone.
+                </p>,
                 "Delete",
                 async () => {
                   await deleteFeedback(item.id);
@@ -233,77 +266,135 @@ function Conversation({ me, item, onDeleted }: { me: Me; item: Feedback; onDelet
         {messages === null ? (
           <Empty title="Loading…" />
         ) : (
-          <div className="mx-auto flex max-w-3xl flex-col gap-3">
-            {messages.map((m) => (
-              <div key={m.id} className={`flex flex-col ${m.from === "admin" ? "items-end" : "items-start"}`}>
-                {m.text && (
-                  <div
-                    className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
-                      m.from === "admin"
-                        ? "rounded-br-md bg-rose-600/90 text-white"
-                        : "rounded-bl-md border border-slate-800 bg-slate-900 text-slate-100"
-                    }`}
-                  >
-                    {m.text}
-                  </div>
-                )}
-                <MessageImages
-                  refs={m.attachments}
-                  load={loadImage}
-                  alignEnd={m.from === "admin"}
-                  failedLabel="Image unavailable"
-                  closeLabel="Close"
-                />
-                <span className="mt-1 px-1 text-xs text-slate-500">
-                  {m.from === "admin" ? `${m.authorName} (team)` : m.authorName} · {dateTime(m.createdAt)}
-                </span>
-              </div>
-            ))}
+          <div className="mx-auto flex max-w-3xl flex-col gap-4">
+            {messages.map((m) => {
+              const mine = m.from === "admin";
+              return (
+                <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                  <span className="mb-1 px-1 text-xs font-medium text-faint">
+                    {mine ? `${m.authorName} · team` : m.authorName}
+                  </span>
+                  {m.text && (
+                    <div
+                      className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                        mine
+                          ? "rounded-br-md bg-rose-600 text-white"
+                          : "rounded-bl-md border border-line bg-surface text-ink shadow-sm"
+                      }`}
+                    >
+                      {m.text}
+                    </div>
+                  )}
+                  <MessageImages
+                    refs={m.attachments}
+                    load={loadImage}
+                    alignEnd={mine}
+                    failedLabel="Image unavailable"
+                    closeLabel="Close"
+                  />
+                  <span className="mt-1 px-1 text-xs text-faint">{dateTime(m.createdAt)}</span>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
 
-      <div className="border-t border-slate-900 p-4">
-        <div className="mx-auto max-w-3xl space-y-2">
-          <ErrorNote text={error} />
-          <PendingStrip items={images.items} busy={images.busy} onRemove={images.remove} removeLabel="Remove image" />
-          <div className="flex items-end gap-2">
+      <ReplyComposer
+        value={reply}
+        onChange={setReply}
+        onSend={() => void send()}
+        canSend={canSend}
+        sending={sending}
+        images={images}
+        error={error}
+        personName={item.name}
+      />
+      {confirm.dialog}
+    </section>
+  );
+}
+
+/**
+ * উত্তর লেখার জায়গা। আগে এটা পেছনের রঙের সাথে মিশে যেত বলে বোঝাই যেত না যে এখানে লিখতে
+ * হবে — তাই এখন একটা আলাদা কার্ড: নিজের পটভূমি, বর্ডার, আর focus করলে রঙিন রিং।
+ * ছবি জোড়ার বোতাম আর "Reply" দুটোই বাক্সের ভেতরে, নিচে ছোট করে শর্টকাটের কথা লেখা।
+ */
+export function ReplyComposer({
+  value,
+  onChange,
+  onSend,
+  canSend,
+  sending,
+  images,
+  error,
+  personName,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  onSend: () => void;
+  canSend: boolean;
+  sending: boolean;
+  images: ReturnType<typeof usePendingAttachments>;
+  error: string | null;
+  personName?: string;
+}) {
+  return (
+    <div className="border-t border-line bg-surface px-5 py-3">
+      <div className="mx-auto max-w-3xl space-y-2">
+        <ErrorNote text={error} />
+        <PendingStrip
+          items={images.items}
+          busy={images.busy}
+          onRemove={images.remove}
+          removeLabel="Remove image"
+        />
+        <div className="rounded-2xl border border-line bg-bg transition focus-within:border-rose-500/60 focus-within:ring-2 focus-within:ring-rose-500/15">
+          <label htmlFor="reply-box" className="sr-only">
+            Write a reply
+          </label>
+          <textarea
+            id="reply-box"
+            value={value}
+            rows={2}
+            maxLength={4000}
+            onChange={(e) => onChange(e.target.value)}
+            onPaste={(e) => {
+              const files = imagesFromPaste(e);
+              if (!files.length) return;
+              e.preventDefault();
+              void images.add(files);
+            }}
+            onKeyDown={(e) => {
+              // Enter = পাঠাও, Shift+Enter = নতুন লাইন (বাংলা IME-তে অক্ষর বসানোর সময় Enter বাদ)
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                onSend();
+              }
+            }}
+            placeholder="Write a reply to this person…"
+            className="w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm text-ink outline-none placeholder:text-faint"
+          />
+          <div className="flex items-center gap-2 px-2 pb-2">
             <AttachButton
               onFiles={(f) => void images.add(f)}
               disabled={sending || images.items.length >= MAX_ATTACHMENTS}
-              label="Attach an image (or paste one with Ctrl+V)"
-              className="h-11 w-11 border border-slate-800"
+              label="Attach an image"
+              className="h-9 w-9 rounded-lg text-muted hover:bg-raised hover:text-ink"
             />
-            <textarea
-              value={reply}
-              rows={3}
-              maxLength={4000}
-              onChange={(e) => setReply(e.target.value)}
-              onPaste={(e) => {
-                const files = imagesFromPaste(e);
-                if (!files.length) return;
-                e.preventDefault();
-                void images.add(files);
-              }}
-              onKeyDown={(e) => {
-                // Enter = পাঠাও, Shift+Enter = নতুন লাইন (বাংলা IME-তে অক্ষর বসানোর সময় Enter বাদ)
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-              placeholder="Write a reply… It appears in the user's app. (Enter to send, Shift+Enter for a new line)"
-              className="flex-1 resize-none rounded-xl border border-slate-800 bg-slate-950 p-3 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-slate-600"
-            />
-            <Button kind="primary" className="h-11 px-4" disabled={(!reply.trim() && !images.items.length) || sending || images.busy}
-              onClick={() => void send()}>
+            <p className="hidden text-xs text-faint sm:block">
+              Enter to send · Shift+Enter for a new line · Ctrl+V to paste an image
+            </p>
+            <Button kind="primary" className="ml-auto h-9 px-4" disabled={!canSend} onClick={onSend}>
               <SendIcon /> {sending ? "Sending…" : "Reply"}
             </Button>
           </div>
         </div>
+        <p className="text-center text-xs text-faint">
+          Your reply appears in {personName || "this person"}'s Recapture app.
+        </p>
       </div>
-      {confirm.dialog}
-    </section>
+    </div>
   );
 }
 

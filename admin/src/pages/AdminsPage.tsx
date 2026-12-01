@@ -3,7 +3,17 @@ import { PlusIcon, TrashIcon } from "../../../src/components/Icons";
 import { OWNER_EMAIL } from "../config";
 import { errorText, removeAdmin, saveAdmin, watchAdmins, type AdminEntry, type Me } from "../firebase";
 import { EditIcon } from "../icons";
-import { Badge, Button, dateTime, Empty, ErrorNote, Input, Modal, useConfirm } from "../ui";
+import {
+  Badge,
+  Button,
+  dateTime,
+  Empty,
+  ErrorNote,
+  Input,
+  Modal,
+  PageHeader,
+  useConfirm,
+} from "../ui";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -24,17 +34,14 @@ export function AdminsPage({ me }: { me: Me }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b border-slate-900 p-4">
-        <div>
-          <h1 className="text-lg font-semibold">Admins</h1>
-          <p className="text-sm text-slate-500">
-            Admins can read and reply to feedback, manage users, and add or remove other admins.
-          </p>
-        </div>
+      <PageHeader
+        title="Admins"
+        subtitle="Admins can read and reply to feedback, manage users, and add or remove other admins."
+      >
         <Button kind="primary" className="ml-auto" onClick={() => setEditing("new")}>
           <PlusIcon /> Add admin
         </Button>
-      </div>
+      </PageHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <ErrorNote text={error} />
@@ -42,7 +49,7 @@ export function AdminsPage({ me }: { me: Me }) {
           <Empty title="Loading…" />
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="text-xs text-slate-500 uppercase">
+            <thead className="text-xs text-faint uppercase">
               <tr>
                 <th className="px-3 py-2 font-medium">Name</th>
                 <th className="px-3 py-2 font-medium">Email</th>
@@ -55,16 +62,16 @@ export function AdminsPage({ me }: { me: Me }) {
               {rows.map((a) => {
                 const isMe = a.email === me.email;
                 return (
-                  <tr key={a.email} className="border-t border-slate-900">
+                  <tr key={a.email} className="border-t border-line">
                     <td className="px-3 py-3 font-medium">
                       {a.name}
-                      {isMe && <span className="ml-2 text-xs text-slate-500">(you)</span>}
+                      {isMe && <span className="ml-2 text-xs text-faint">(you)</span>}
                     </td>
-                    <td className="px-3 py-3 text-slate-400">{a.email}</td>
+                    <td className="px-3 py-3 text-muted">{a.email}</td>
                     <td className="px-3 py-3">
                       {a.role === "owner" ? <Badge tone="violet">Owner</Badge> : <Badge tone="sky">Admin</Badge>}
                     </td>
-                    <td className="px-3 py-3 text-slate-400">
+                    <td className="px-3 py-3 text-muted">
                       {a.role === "owner" ? "—" : `${dateTime(a.addedAt)}${a.addedBy ? ` by ${a.addedBy}` : ""}`}
                     </td>
                     <td className="px-3 py-3">
@@ -171,7 +178,7 @@ function AdminForm({
         }}
       >
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-400">Google account email</span>
+          <span className="mb-1 block text-xs font-medium text-muted">Google account email</span>
           <Input
             type="email"
             value={email}
@@ -182,11 +189,11 @@ function AdminForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-400">Name</span>
+          <span className="mb-1 block text-xs font-medium text-muted">Name</span>
           <Input value={name} autoFocus={!!existing} maxLength={100} onChange={(e) => setName(e.target.value)} />
         </label>
         {!existing && (
-          <p className="text-xs leading-relaxed text-slate-500">
+          <p className="text-xs leading-relaxed text-faint">
             They sign in to this portal with this Google account. Access starts right away.
           </p>
         )}

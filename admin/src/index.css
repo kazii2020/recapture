@@ -1,7 +1,51 @@
 @import "tailwindcss";
 
+/* ক্লাস দিয়ে থিম বদলানোর জন্য (prefers-color-scheme নয়) — theme.ts `.dark` বসায়/সরায় */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Inter", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+}
+
+/*
+ * রঙের নাম অর্থ অনুযায়ী, slate-900 ধরনের সরাসরি নাম নয়। তাই একটাই ক্লাস
+ * (যেমন `bg-surface`) আলো আর অন্ধকার — দুই থিমেই ঠিক রঙ দেখায়।
+ *
+ *   bg      → পাতার পেছন        surface → কার্ড/প্যানেল
+ *   raised  → hover/উঁচু অংশ     line    → বর্ডার
+ *   ink     → মূল লেখা           muted   → কম গুরুত্বের লেখা
+ *   faint   → আরও হালকা লেখা
+ */
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+}
+
+:root {
+  color-scheme: light;
+  --c-bg: #f5f7fa;
+  --c-surface: #ffffff;
+  --c-raised: #eceff4;
+  --c-line: #e2e8f0;
+  --c-ink: #0f172a;
+  --c-muted: #475569;
+  --c-faint: #6b7280;
+}
+
+.dark {
+  color-scheme: dark;
+  --c-bg: #020617;
+  --c-surface: #0f172a;
+  --c-raised: #1e293b;
+  --c-line: #1e293b;
+  --c-ink: #f1f5f9;
+  --c-muted: #94a3b8;
+  --c-faint: #64748b;
 }
 
 html,
@@ -13,5 +57,11 @@ body,
 }
 
 body {
-  @apply bg-slate-950 text-slate-100 antialiased;
+  @apply bg-bg text-ink antialiased;
+}
+
+/* থিম বদলালে স্ক্রলবারও সাথে বদলায় */
+* {
+  scrollbar-color: var(--c-line) transparent;
+  scrollbar-width: thin;
 }
