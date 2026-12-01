@@ -55,5 +55,17 @@ export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
 npm run tauri build
 ```
 
-তারপর `src-tauri/target/release/bundle/nsis/` থেকে `*-setup.exe`, `*-setup.exe.sig`, আর
-`latest.json` নিয়ে একটা GitHub Release-এ (ট্যাগ `v0.1.1`) আপলোড করুন।
+তারপর `latest.json` বানান:
+
+```sh
+node scripts/make-latest-json.mjs "যা নতুন হলো"
+```
+
+শেষে `src-tauri/target/release/bundle/nsis/` থেকে এই তিনটে ফাইল একটা GitHub Release-এ
+(ট্যাগ `v0.1.1`) আপলোড করুন:
+
+- `Recapture_0.1.1_x64-setup.exe`
+- `Recapture_0.1.1_x64-setup.exe.sig`
+- `latest.json`
+
+> `latest.json` অবশ্যই release-এর **asset** হিসেবে থাকতে হবে, নইলে অ্যাপ আপডেট খুঁজে পাবে না।
