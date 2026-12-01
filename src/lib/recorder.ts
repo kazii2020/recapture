@@ -2,7 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   ActiveStatus,
+  Aspect,
+  Encoder,
   ExportProgress,
+  FitMode,
   Recoverable,
   StopReason,
   AppError,
@@ -15,6 +18,7 @@ import type {
   PreflightOptions,
   PreflightReport,
   Progress,
+  Quality,
   RecordingAnalysis,
   RecordingResult,
   StartInfo,
@@ -34,9 +38,16 @@ export const recorder = {
   status: () => invoke<ActiveStatus | null>("recording_status"),
   open: (path: string) => invoke<void>("open_recording", { path }),
   reveal: (path: string) => invoke<void>("reveal_recording", { path }),
-  /** সেভের আগে playback speed বদলানো (নতুন ফাইল, আসলটা মুছে যায়) */
-  changeSpeed: (path: string, speed: number) =>
-    invoke<RecordingResult>("change_speed", { path, speed }),
+  /**
+   * সেভের আগে playback speed আর আকৃতি বদলানো।
+   * শুধু speed হলে stream copy (সাথে সাথে) আর আসল ফাইল মুছে যায়;
+   * আকৃতি বদলালে ভিডিও আবার encode হয় আর **আসল ফাইলটা থেকে যায়**।
+   */
+  changeSpeed: (
+    path: string,
+    speed: number,
+    options?: { aspect?: Aspect; fit?: FitMode; encoder?: Encoder; quality?: Quality },
+  ) => invoke<RecordingResult>("change_speed", { path, speed, ...options }),
   cancelExport: () => invoke<void>("cancel_export"),
   discard: (path: string) => invoke<void>("discard_recording", { path }),
 

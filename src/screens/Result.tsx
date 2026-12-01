@@ -2,13 +2,21 @@ import { useApp } from "../store/app";
 import { t } from "../locales";
 import { fileName, formatBytes, formatDuration } from "../lib/format";
 import { recorder, toAppError } from "../lib/recorder";
-import { AlertIcon, CheckIcon, FolderIcon, GaugeIcon, PlayIcon } from "../components/Icons";
+import {
+  AlertIcon,
+  CheckIcon,
+  CropIcon,
+  FolderIcon,
+  GaugeIcon,
+  PlayIcon,
+} from "../components/Icons";
 import { speedText, stopNotice } from "./Review";
 import { ReportBadge } from "../components/ReportCard";
 
 export function Result() {
   const result = useApp((s) => s.result);
   const savedSpeed = useApp((s) => s.savedSpeed);
+  const savedReels = useApp((s) => s.saveAspect === "reels");
   const notice = useApp(stopNotice);
   const newRecording = useApp((s) => s.newRecording);
   if (!result) return null;
@@ -26,10 +34,19 @@ export function Result() {
         <p className="mt-1.5 max-w-full truncate text-sm text-slate-400" title={result.path}>
           {fileName(result.path)}
         </p>
-        {savedSpeed !== 1 && (
-          <span className="mt-2 flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-xs font-medium text-rose-300">
-            <GaugeIcon className="h-3.5 w-3.5" /> {t.result.savedAt(speedText(savedSpeed))}
-          </span>
+        {(savedSpeed !== 1 || savedReels) && (
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+            {savedReels && (
+              <span className="flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-xs font-medium text-rose-300">
+                <CropIcon className="h-3.5 w-3.5" /> {t.result.savedReels}
+              </span>
+            )}
+            {savedSpeed !== 1 && (
+              <span className="flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-xs font-medium text-rose-300">
+                <GaugeIcon className="h-3.5 w-3.5" /> {t.result.savedAt(speedText(savedSpeed))}
+              </span>
+            )}
+          </div>
         )}
       </div>
 

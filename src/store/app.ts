@@ -57,6 +57,8 @@ import type {
   Account,
   ActiveStatus,
   AppError,
+  Aspect,
+  FitMode,
   AudioDevices,
   AudioStartReport,
   Levels,
@@ -153,6 +155,8 @@ export interface AppState {
   libraryOpen: boolean;
   /** "সমস্যা খুঁজুন" প্যানেল খোলা */
   diagnoseOpen: boolean;
+  /** "নতুন কী আছে" (রিলিজ নোট) প্যানেল খোলা */
+  changelogOpen: boolean;
   /** এই রেকর্ডিং যে fps আর encoder দিয়ে শুরু হয়েছিল (রিপোর্ট কার্ডে দেখানো হয়) */
   recordingFps: number | null;
   recordingEncoder: string;
@@ -169,6 +173,10 @@ export interface AppState {
   result: RecordingResult | null;
   /** সেভ করা ফাইলটা কোন playback speed-এ (Result স্ক্রিনে দেখানোর জন্য) */
   savedSpeed: number;
+  /** সেভের সময় কোন আকৃতিতে (প্রতি রেকর্ডিংয়ে নতুন করে বাছা হয়, মনে রাখা হয় না) */
+  saveAspect: Aspect;
+  /** নতুন আকৃতিতে ছবি কীভাবে বসবে */
+  saveFit: FitMode;
   /** speed বদলানো কতটা হলো (০-১) */
   exportFraction: number;
   error: AppError | null;
@@ -226,6 +234,7 @@ export interface AppState {
   fixReportItem: (fix: CardFix) => Promise<void>;
   setLibraryOpen: (open: boolean) => void;
   setDiagnoseOpen: (open: boolean) => void;
+  setChangelogOpen: (open: boolean) => void;
   /** admin-এর নতুন উত্তর আছে কিনা দেখা */
   refreshFeedbackUnread: () => Promise<void>;
   /** নতুন ভার্সন আছে কিনা দেখা (পেছনে, চুপচাপ) */
@@ -239,6 +248,8 @@ export interface AppState {
   discardSession: (id: string) => Promise<void>;
   newRecording: () => void;
   setSaveSpeed: (speed: number) => void;
+  setSaveAspect: (aspect: Aspect) => void;
+  setSaveFit: (fit: FitMode) => void;
   /** বেছে নেওয়া speed-এ সেভ করা (1x হলে ফাইল যেমন আছে তেমনই থাকে) */
   saveRecording: () => Promise<void>;
   cancelExport: () => void;
@@ -673,6 +684,7 @@ export const useApp = create<AppState>((set, get) => {
     reportOpen: false,
     libraryOpen: false,
     diagnoseOpen: false,
+    changelogOpen: false,
     recordingFps: null,
     recordingEncoder: "",
     feedbackOpen: false,
@@ -682,6 +694,8 @@ export const useApp = create<AppState>((set, get) => {
     updateProgress: null,
     result: null,
     savedSpeed: 1,
+    saveAspect: "original",
+    saveFit: "fit",
     exportFraction: 0,
     error: null,
     audioDevices: null,
@@ -873,6 +887,7 @@ export const useApp = create<AppState>((set, get) => {
         fpsLowered: null,
         stats: EMPTY_STATS,
         reportCard: null,
+        saveAspect: "original",
       });
       resetStats();
 
@@ -1216,6 +1231,10 @@ export const useApp = create<AppState>((set, get) => {
       set({ diagnoseOpen: open });
     },
 
+    setChangelogOpen(open) {
+      set({ changelogOpen: open });
+    },
+
     async refreshFeedbackUnread() {
       const uid = cloudUid;
       // একসাথে দুটো খোঁজা চললে একই উত্তরের notification দুবার যেতে পারত
@@ -1336,6 +1355,7 @@ export const useApp = create<AppState>((set, get) => {
         reportCard: null,
         reportOpen: false,
         stats: EMPTY_STATS,
+        saveAspect: "original",
       });
       if (get().account) void get().refreshDevices();
     },
@@ -1344,17 +1364,32 @@ export const useApp = create<AppState>((set, get) => {
       updatePrefs({ saveSpeed: speed });
     },
 
+    setSaveAspect(saveAspect) {
+      set({ saveAspect });
+    },
+
+    setSaveFit(saveFit) {
+      set({ saveFit });
+    },
+
     async saveRecording() {
-      const { phase, result, prefs } = get();
+      const { phase, result, prefs, saveAspect, saveFit, device } = get();
       if (phase !== "review" || !result) return;
       const speed = prefs.saveSpeed;
-      if (speed === 1) {
+      // কিছুই বদলানোর নেই: ফাইল যেমন আছে তেমনই থাকে, কোনো অপেক্ষা নেই
+      if (speed === 1 && saveAspect === "original") {
         set({ phase: "done", savedSpeed: 1 });
         return;
       }
       set({ phase: "exporting", exportFraction: 0, error: null });
       try {
-        const saved = await recorder.changeSpeed(result.path, speed);
+        const saved = await recorder.changeSpeed(result.path, speed, {
+          aspect: saveAspect,
+          fit: saveFit,
+          // আকৃতি বদলালে আবার encode হয়, তাই এই কম্পিউটারের hardware encoder
+          encoder: device.machine?.encoder,
+          quality: prefs.quality,
+        });
         set({
           phase: "done",
           savedSpeed: speed,

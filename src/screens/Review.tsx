@@ -1,8 +1,16 @@
+import type { ReactNode } from "react";
 import { useApp, type AppState } from "../store/app";
 import { t } from "../locales";
 import { fileName, formatBytes, formatDuration, num } from "../lib/format";
 import { recorder, toAppError } from "../lib/recorder";
-import { AlertIcon, FilmIcon, GaugeIcon, PlayIcon, TrashIcon } from "../components/Icons";
+import {
+  AlertIcon,
+  CropIcon,
+  FilmIcon,
+  GaugeIcon,
+  PlayIcon,
+  TrashIcon,
+} from "../components/Icons";
 import { ReportBadge } from "../components/ReportCard";
 
 /** সেভের আগে বেছে নেওয়ার মতো playback speed */
@@ -24,20 +32,25 @@ export function Review() {
   const result = useApp((s) => s.result);
   const speed = useApp((s) => s.prefs.saveSpeed);
   const setSaveSpeed = useApp((s) => s.setSaveSpeed);
+  const aspect = useApp((s) => s.saveAspect);
+  const setSaveAspect = useApp((s) => s.setSaveAspect);
+  const fit = useApp((s) => s.saveFit);
+  const setSaveFit = useApp((s) => s.setSaveFit);
   const saveRecording = useApp((s) => s.saveRecording);
   const discardRecording = useApp((s) => s.discardRecording);
   const notice = useApp(stopNotice);
   if (!result) return null;
 
   const normal = speed === 1;
+  const reels = aspect === "reels";
   const newDuration = result.durationMs / speed;
   const preview = () =>
     recorder.open(result.path).catch((e) => useApp.setState({ error: toAppError(e) }));
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 py-5">
+    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 py-4">
       <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
           <FilmIcon className="h-5 w-5" />
         </div>
         <div className="min-w-0">
@@ -49,8 +62,8 @@ export function Review() {
         </div>
       </div>
 
-      <section className="mt-5 rounded-xl bg-slate-900 p-4">
-        <h3 className="mb-2.5 flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+      <section className="mt-3 rounded-xl bg-slate-900 p-4">
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">
           <GaugeIcon className="h-4 w-4" /> {t.review.speed}
         </h3>
         <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-950 p-1" role="radiogroup">
@@ -60,7 +73,7 @@ export function Review() {
               role="radio"
               aria-checked={speed === s}
               onClick={() => setSaveSpeed(s)}
-              className={`rounded-lg py-2 text-sm font-semibold tabular-nums transition ${
+              className={`rounded-lg py-1.5 text-sm font-semibold tabular-nums transition ${
                 speed === s ? "bg-rose-600 text-white" : "text-slate-400 hover:text-white"
               }`}
             >
@@ -69,7 +82,7 @@ export function Review() {
           ))}
         </div>
 
-        <div className="mt-3 flex items-center justify-between text-sm">
+        <div className="mt-2.5 flex items-center justify-between text-sm">
           <span className="text-slate-400">{t.review.length}</span>
           <span className="font-medium tabular-nums">
             {normal ? (
@@ -84,8 +97,38 @@ export function Review() {
             )}
           </span>
         </div>
+
+        <h3 className="mt-3 mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+          <CropIcon className="h-4 w-4" /> {t.review.shape}
+        </h3>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="radiogroup">
+          <Pill on={!reels} onClick={() => setSaveAspect("original")}>
+            {t.review.shapeOriginal}
+          </Pill>
+          <Pill on={reels} onClick={() => setSaveAspect("reels")}>
+            {t.review.shapeReels}
+          </Pill>
+        </div>
+        {reels && (
+          <div
+            className="mt-1.5 grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1"
+            role="radiogroup"
+          >
+            <Pill on={fit === "fit"} onClick={() => setSaveFit("fit")}>
+              {t.review.fitWhole}
+            </Pill>
+            <Pill on={fit === "crop"} onClick={() => setSaveFit("crop")}>
+              {t.review.fitFill}
+            </Pill>
+          </div>
+        )}
+
         <p className="mt-2 text-xs leading-relaxed text-slate-500">
-          {normal ? t.review.normalHint : t.review.fastHint}
+          {reels
+            ? `${fit === "fit" ? t.review.fitWholeHint : t.review.fitFillHint} ${t.review.reelsNote}`
+            : normal
+              ? t.review.normalHint
+              : t.review.fastHint}
         </p>
       </section>
 
@@ -98,29 +141,57 @@ export function Review() {
 
       <ReportBadge />
 
-      <div className="mt-auto flex flex-col gap-2 pt-4">
+      <div className="mt-auto flex flex-col gap-2 pt-3">
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => void preview()}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-slate-800 py-3 font-medium transition hover:bg-slate-700"
+            className="flex items-center justify-center gap-2 rounded-2xl bg-slate-800 py-2.5 font-medium transition hover:bg-slate-700"
           >
             <PlayIcon /> {t.review.preview}
           </button>
           <button
             onClick={() => void discardRecording()}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-slate-800 py-3 font-medium text-slate-300 transition hover:bg-rose-950 hover:text-rose-200"
+            className="flex items-center justify-center gap-2 rounded-2xl bg-slate-800 py-2.5 font-medium text-slate-300 transition hover:bg-rose-950 hover:text-rose-200"
           >
             <TrashIcon /> {t.review.discard}
           </button>
         </div>
         <button
           onClick={() => void saveRecording()}
-          className="rounded-2xl bg-rose-600 py-3 font-semibold shadow-lg shadow-rose-900/40 transition hover:bg-rose-500"
+          className="rounded-2xl bg-rose-600 py-2.5 font-semibold shadow-lg shadow-rose-900/40 transition hover:bg-rose-500"
         >
-          {normal ? t.review.save : t.review.saveAt(speedText(speed))}
+          {reels
+            ? `${t.review.saveReels}${normal ? "" : ` · ${speedText(speed)}`}`
+            : normal
+              ? t.review.save
+              : t.review.saveAt(speedText(speed))}
         </button>
       </div>
     </div>
+  );
+}
+
+/** radiogroup-এর ভেতরের একটা বোতাম (আকৃতি/ফিট বাছাই) */
+function Pill({
+  on,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={`rounded-lg py-1.5 text-sm font-semibold transition ${
+        on ? "bg-rose-600 text-white" : "text-slate-400 hover:text-white"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -128,6 +199,7 @@ export function Review() {
 export function Exporting() {
   const fraction = useApp((s) => s.exportFraction);
   const speed = useApp((s) => s.prefs.saveSpeed);
+  const reels = useApp((s) => s.saveAspect === "reels");
   const cancelExport = useApp((s) => s.cancelExport);
   const percent = Math.round(fraction * 100);
 
@@ -138,9 +210,11 @@ export function Exporting() {
       </div>
       <div>
         <h2 className="text-lg font-semibold">
-          {t.review.exporting(speedText(speed))}
+          {reels ? t.review.exportingReels : t.review.exporting(speedText(speed))}
         </h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{t.review.exportingHint}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+          {reels ? t.review.exportingReelsHint : t.review.exportingHint}
+        </p>
       </div>
       <div className="w-full">
         <div

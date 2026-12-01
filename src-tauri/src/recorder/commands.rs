@@ -406,9 +406,19 @@ pub async fn change_speed(
     state: State<'_, RecorderState>,
     path: String,
     speed: f64,
+    aspect: Option<export::Aspect>,
+    fit: Option<export::FitMode>,
+    encoder: Option<presets::Encoder>,
+    quality: Option<presets::Quality>,
 ) -> AppResult<RecordingResult> {
     export::check_speed(speed)?;
     let last = last_recording(&state, &path)?;
+    let aspect = aspect.unwrap_or_default();
+
+    // আকৃতি বদলাতে হলে ভিডিও আবার encode হয় (আলাদা ফাইল, আসলটা থেকে যায়)
+    if aspect != export::Aspect::Original {
+        return change_aspect_job(app, state, last, speed, aspect, fit.unwrap_or_default(), encoder, quality).await;
+    }
     // speed একই: ফাইল যেমন আছে তেমনই থাকে
     if export::is_normal_speed(speed) {
         return Ok(result_for(&last.path, last.duration_ms));
@@ -444,6 +454,62 @@ pub async fn change_speed(
     // নতুন ফাইল পুরোপুরি তৈরি হয়ে গেছে, তাই এখন আসল (1x) ফাইল মোছা নিরাপদ
     let _ = fs::remove_file(&last.path);
     let duration_ms = (last.duration_ms as f64 / speed).round() as u64;
+    *state.last.lock().unwrap() =
+        Some(LastRecording { path: output.clone(), duration_ms, camera_file: last.camera_file });
+    Ok(result_for(&output, duration_ms))
+}
+
+/// ৯:১৬ (Reels) ইত্যাদি আকৃতিতে নতুন ফাইল বানানো।
+///
+/// speed বদলানোর থেকে আলাদা দুটো দিক: (১) ভিডিও আবার encode হয়, তাই দৈর্ঘ্যের সাথে সময়
+/// বাড়ে — UI তাই progress আর "বাতিল" দেখায়; (২) **আসল ফাইলটা মুছে ফেলা হয় না**, কারণ
+/// খাড়া আকৃতিতে স্ক্রিনের অনেকটা কাটা বা ছোট হয়ে যায়।
+#[allow(clippy::too_many_arguments)]
+async fn change_aspect_job(
+    app: AppHandle,
+    state: State<'_, RecorderState>,
+    last: LastRecording,
+    speed: f64,
+    aspect: export::Aspect,
+    fit: export::FitMode,
+    encoder: Option<presets::Encoder>,
+    quality: Option<presets::Quality>,
+) -> AppResult<RecordingResult> {
+    if state.exporting.swap(true, Ordering::SeqCst) {
+        return Err(AppError::new("export_busy", ""));
+    }
+    state.export_cancel.store(false, Ordering::SeqCst);
+    let cancel = state.export_cancel.clone();
+    let encoder = encoder.unwrap_or(presets::Encoder::X264);
+    let quality = quality.unwrap_or(presets::Quality::Medium);
+    let job = last.clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let mut sent = -1.0;
+        export::change_aspect(
+            &job.path,
+            speed,
+            aspect,
+            fit,
+            job.duration_ms,
+            encoder,
+            quality,
+            &cancel,
+            |fraction| {
+                if fraction - sent >= 0.01 || fraction >= 1.0 {
+                    sent = fraction;
+                    let _ = app.emit(EVENT_EXPORT_PROGRESS, ExportProgress { fraction });
+                }
+            },
+        )
+    })
+    .await
+    .map_err(AppError::internal)
+    .and_then(|r| r);
+    state.exporting.store(false, Ordering::SeqCst);
+
+    let output = outcome?;
+    let duration_ms = (last.duration_ms as f64 / speed).round() as u64;
+    // আসল ফাইল ইচ্ছে করেই রাখা হলো; "শেষ রেকর্ডিং" এখন নতুনটা
     *state.last.lock().unwrap() =
         Some(LastRecording { path: output.clone(), duration_ms, camera_file: last.camera_file });
     Ok(result_for(&output, duration_ms))

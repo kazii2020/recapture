@@ -83,6 +83,16 @@ export interface ExportProgress {
   fraction: number;
 }
 
+/** সেভের সময় ভিডিওর আকৃতি। "original" = যেমন রেকর্ড হয়েছে (সাথে সাথে সেভ)। */
+export type Aspect = "original" | "reels";
+
+/** নতুন আকৃতিতে ছবি কীভাবে বসবে */
+export type FitMode =
+  /** পুরো ছবি থাকে, উপরে-নিচে ঝাপসা পটভূমি */
+  | "fit"
+  /** ফ্রেম ভরে যায়, দুপাশ কাটা পড়ে */
+  | "crop";
+
 export interface AppError {
   code: string;
   detail: string;

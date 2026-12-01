@@ -13,9 +13,171 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use serde::Deserialize;
+
 use super::ffmpeg;
 use super::presets;
+use super::presets::{Encoder, Quality};
 use crate::error::{AppError, AppResult};
+
+/// সেভের সময় ভিডিওর আকৃতি। Original = যেমন রেকর্ড হয়েছে (stream copy, সাথে সাথে)।
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Aspect {
+    #[default]
+    Original,
+    /// ৯:১৬ খাড়া — Reels / Shorts / TikTok
+    Reels,
+}
+
+/// ছবিটা নতুন আকৃতিতে কীভাবে বসবে
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FitMode {
+    /// পুরো ছবি থাকে, উপরে-নিচে ঝাপসা পটভূমি (কিছু কাটা যায় না)
+    #[default]
+    Fit,
+    /// ফ্রেম ভরে যায়, দুপাশ কেটে যায়
+    Crop,
+}
+
+impl Aspect {
+    /// লক্ষ্য মাপ; Original হলে None (তখন আবার encode করার দরকারই নেই)
+    pub fn size(self) -> Option<(u32, u32)> {
+        match self {
+            Aspect::Original => None,
+            Aspect::Reels => Some((1080, 1920)),
+        }
+    }
+
+    /// ফাইলের নামে বসানোর শব্দ
+    pub fn tag(self) -> &'static str {
+        match self {
+            Aspect::Original => "",
+            Aspect::Reels => "Reels",
+        }
+    }
+}
+
+/// নতুন আকৃতিতে বসানোর FFmpeg filter।
+///
+/// Fit-এর ঝাপসা পটভূমি সস্তা উপায়ে বানানো: ছবিটা ফ্রেম-ভরা করে কেটে, খুব ছোট করে,
+/// হালকা blur দিয়ে আবার বড় করা হয় — ভারী gblur ছাড়াই নরম পটভূমি।
+pub fn aspect_filter(w: u32, h: u32, fit: FitMode) -> String {
+    match fit {
+        FitMode::Crop => {
+            format!("scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1")
+        }
+        FitMode::Fit => format!(
+            "split=2[bg][fg];\
+             [bg]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},\
+             scale={bw}:{bh},boxblur=2:1,scale={w}:{h}[bgb];\
+             [fg]scale={w}:{h}:force_original_aspect_ratio=decrease[fgs];\
+             [bgb][fgs]overlay=(W-w)/2:(H-h)/2,setsar=1",
+            bw = (w / 8).max(16),
+            bh = (h / 8).max(16),
+        ),
+    }
+}
+
+/// আকৃতি বদলানোর (এবং দরকার হলে একই সাথে speed বদলানোর) FFmpeg আর্গুমেন্ট।
+/// এখানে ভিডিও আবার encode হয়, তাই hardware encoder ব্যবহার করা হয়।
+pub fn aspect_args(
+    input: &Path,
+    output: &Path,
+    size: (u32, u32),
+    fit: FitMode,
+    speed: f64,
+    with_audio: bool,
+    encoder: Encoder,
+    quality: Quality,
+) -> Vec<String> {
+    let mut args: Vec<String> = ["-loglevel", "error", "-nostats", "-progress", "pipe:1", "-y"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    args.extend(["-i".into(), input.to_string_lossy().into_owned()]);
+
+    let mut filter = aspect_filter(size.0, size.1, fit);
+    if !is_normal_speed(speed) {
+        filter.push_str(&format!(",setpts=PTS/{speed}"));
+    }
+    // সব encoder (QSV/NVENC/AMF/MF/x264) nv12 নেয়, তাই শেষে একবার রূপ ঠিক করা
+    filter.push_str(",format=nv12");
+
+    args.extend(["-map".into(), "0:v:0".into(), "-vf".into(), filter]);
+    args.extend(encoder.args(quality));
+
+    if with_audio {
+        args.extend(["-map".into(), "0:a:0".into()]);
+        if is_normal_speed(speed) {
+            // গতি না বদলালে অডিও যেমন আছে তেমনই — আবার encode করে সময় নষ্ট নয়
+            args.extend(["-c:a".into(), "copy".into()]);
+        } else {
+            args.extend(["-af".into(), format!("atempo={speed}")]);
+            args.extend(presets::audio_output_args());
+        }
+    }
+    args.extend(["-movflags".into(), "+faststart".into()]);
+    args.push(output.to_string_lossy().into_owned());
+    args
+}
+
+/// `Recording ….mp4` → `Recording … (Reels).mp4` / `Recording … (Reels 1.5x).mp4`
+pub fn export_output_path(input: &Path, speed: f64, aspect: Aspect) -> PathBuf {
+    let dir = input.parent().unwrap_or(Path::new("."));
+    let stem = input
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Recording".into());
+    let mut tags: Vec<String> = Vec::new();
+    if aspect != Aspect::Original {
+        tags.push(aspect.tag().to_string());
+    }
+    if !is_normal_speed(speed) {
+        tags.push(format!("{}x", speed_label(speed)));
+    }
+    super::session::unique_output_path(dir, &format!("{stem} ({})", tags.join(" ")))
+}
+
+/// আকৃতি বদলে নতুন ফাইল। **আসল ভিডিওটা মুছে যায় না** — ৯:১৬ বানালে ছবির অনেকটা
+/// কাটা/ছোট হয়, তাই পুরো স্ক্রিনের আসল ফাইলটা পাশে রেখে দেওয়া হয়।
+#[allow(clippy::too_many_arguments)]
+pub fn change_aspect(
+    input: &Path,
+    speed: f64,
+    aspect: Aspect,
+    fit: FitMode,
+    duration_ms: u64,
+    encoder: Encoder,
+    quality: Quality,
+    cancel: &AtomicBool,
+    on_progress: impl FnMut(f64),
+) -> AppResult<PathBuf> {
+    check_speed(speed)?;
+    let size = aspect
+        .size()
+        .ok_or_else(|| AppError::new("export_failed", "original aspect needs no re-encode"))?;
+    let with_audio = has_audio(input)?;
+    let output = export_output_path(input, speed, aspect);
+    let part = output.with_extension("part.mp4");
+    let expected = (duration_ms as f64 / speed) as u64;
+    let args = aspect_args(input, &part, size, fit, speed, with_audio, encoder, quality);
+    match run(&args, expected, cancel, on_progress) {
+        Ok(()) => {
+            fs::rename(&part, &output).map_err(|e| AppError::new("export_failed", e.to_string()))?;
+            Ok(output)
+        }
+        Err(ExportError::Cancelled) => {
+            let _ = fs::remove_file(&part);
+            Err(AppError::new("export_cancelled", ""))
+        }
+        Err(ExportError::Failed(detail)) => {
+            let _ = fs::remove_file(&part);
+            Err(AppError::new("export_failed", detail))
+        }
+    }
+}
 
 pub const MIN_SPEED: f64 = 0.5;
 pub const MAX_SPEED: f64 = 2.0;
@@ -225,6 +387,61 @@ mod tests {
         let no_audio = speed_args(Path::new("in.mp4"), Path::new("out.mp4"), 2.0, false).join(" ");
         assert!(no_audio.contains("-itsscale:v 0.500000000"), "{no_audio}");
         assert!(!no_audio.contains("atempo") && !no_audio.contains("-c:a"), "{no_audio}");
+    }
+
+    #[test]
+    fn reels_size_and_names() {
+        assert_eq!(Aspect::Reels.size(), Some((1080, 1920)));
+        assert_eq!(Aspect::Original.size(), None);
+        let dir = std::env::temp_dir();
+        let input = dir.join("Recording 2026-11-23 16-07-51.mp4");
+        let only_aspect = export_output_path(&input, 1.0, Aspect::Reels);
+        assert_eq!(
+            only_aspect.file_name().unwrap().to_string_lossy(),
+            "Recording 2026-11-23 16-07-51 (Reels).mp4"
+        );
+        let both = export_output_path(&input, 1.5, Aspect::Reels);
+        assert_eq!(
+            both.file_name().unwrap().to_string_lossy(),
+            "Recording 2026-11-23 16-07-51 (Reels 1.5x).mp4"
+        );
+    }
+
+    #[test]
+    fn crop_fills_the_frame_and_fit_keeps_everything() {
+        let crop = aspect_filter(1080, 1920, FitMode::Crop);
+        assert!(crop.contains("force_original_aspect_ratio=increase"), "{crop}");
+        assert!(crop.contains("crop=1080:1920"), "{crop}");
+        assert!(!crop.contains("overlay"), "crop needs no background: {crop}");
+
+        let fit = aspect_filter(1080, 1920, FitMode::Fit);
+        // পুরো ছবি রাখতে decrease, আর পেছনে ঝাপসা পটভূমি
+        assert!(fit.contains("force_original_aspect_ratio=decrease"), "{fit}");
+        assert!(fit.contains("boxblur"), "{fit}");
+        assert!(fit.contains("overlay=(W-w)/2:(H-h)/2"), "{fit}");
+    }
+
+    #[test]
+    fn aspect_args_reencode_video_and_keep_audio_when_speed_is_normal() {
+        let a = aspect_args(
+            Path::new("in.mp4"), Path::new("out.mp4"), (1080, 1920), FitMode::Crop,
+            1.0, true, Encoder::Qsv, Quality::Medium,
+        )
+        .join(" ");
+        assert!(a.contains("-c:v h264_qsv"), "{a}");
+        assert!(a.contains("format=nv12"), "{a}");
+        assert!(a.contains("-c:a copy"), "গতি না বদলালে অডিও কপি: {a}");
+        assert!(!a.contains("setpts"), "{a}");
+
+        // গতিও বদলালে একই পাসে setpts + atempo
+        let fast = aspect_args(
+            Path::new("in.mp4"), Path::new("out.mp4"), (1080, 1920), FitMode::Fit,
+            1.5, true, Encoder::X264, Quality::High,
+        )
+        .join(" ");
+        assert!(fast.contains("setpts=PTS/1.5"), "{fast}");
+        assert!(fast.contains("atempo=1.5"), "{fast}");
+        assert!(fast.contains("-c:v libx264"), "{fast}");
     }
 
     /// আসল FFmpeg দিয়ে ৪ সেকেন্ডের ভিডিও বানিয়ে 2x করা, তারপর দৈর্ঘ্য মাপা।
