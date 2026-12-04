@@ -1076,6 +1076,9 @@ pub(super) struct RunSnapshot {
     pub progress: Progress,
     /// fps কমানো যায় কিনা (উইন্ডো রেকর্ডিং নয়, আরও কমানোর জায়গা আছে, আগের চেষ্টা ব্যর্থ হয়নি)
     pub may_lower: bool,
+    /// ভিডিও আটকে গেলে নতুন run দিয়ে ঠিক করা যায় কিনা। উইন্ডো রেকর্ডিং নয়: সেখানে উইন্ডো না
+    /// বদলালে ফ্রেম না আসাটা স্বাভাবিক, তাই সেটাকে "আটকে গেছে" ধরা যায় না।
+    pub restartable: bool,
 }
 
 /// `None`: এই রেকর্ডিং আর চলছে না (পাহারা বন্ধ)। `Some(None)`: pause করা।
@@ -1092,40 +1095,30 @@ pub(super) fn run_snapshot(slot: &Slot, recording_id: &str) -> Option<Option<Run
         run_id: run.spawned_at,
         progress: run.progress.lock().unwrap().clone(),
         may_lower: !window && !waiting && super::fps_guard::next_fps(run.fps).is_some(),
+        restartable: !window,
     }))
 }
 
-/// রেকর্ডিং না থামিয়ে কম fps-এ চলে যাওয়া: নতুন FFmpeg আগে চালু (অডিওসহ), তারপর পুরনোটা থামে।
-/// মাঝের দুবার রেকর্ড হওয়া অংশ জোড়া লাগানোর সময় বাদ যায় (session::concat_parts)।
-/// ফল: (আগের fps, নতুন fps)
-pub(super) fn lower_fps(app: &AppHandle, slot: &Slot, recording_id: &str) -> Option<(u32, u32)> {
-    let mut guard = slot.lock().unwrap();
-    let active = guard.as_mut().filter(|a| a.info.id == recording_id)?;
-    let from = active.run.as_ref()?.fps; // pause করা থাকলে কিছু নয়
-    let to = super::fps_guard::next_fps(from)?;
+/// চলমান run-কে নতুন একটা FFmpeg run দিয়ে বদলানো (একই session)। নতুনটা আগে চালু হয়,
+/// handover ফাইলে লেখা হয়, তারপর পুরনোটা থামে — তাই কিছু হারায় না (মাঝের দুবার রেকর্ড হওয়া
+/// অংশ `session::concat_parts`-এ বাদ যায়)। handover পুরনোটা থামার আগেই লেখা, যাতে মাঝপথে
+/// ক্র্যাশ হলেও recovery একই হিসাব করে। fps কমানো আর ক্যাপচার আবার চালু করা — দুটোই এটা ব্যবহার করে।
+/// `new_fps` = নতুন run-এর fps।
+fn swap_run(app: &AppHandle, active: &mut ActiveRecording, new_fps: u32) -> AppResult<()> {
     // পুরনো run চলতে থাকে, তাই আরও একটা-দুটো সেগমেন্ট লিখতে পারে: তাদের জায়গা রেখে নম্বর
     let new_first = session::next_segment_number(&active.session_dir) + 2;
-    let new_run = match spawn_run(
+    let new_run = spawn_run(
         app,
         &active.options,
-        to,
+        new_fps,
         &active.area,
         &active.session_dir,
         active.audio.clone(),
         new_first,
         active.watch.clone(),
-    ) {
-        Ok(run) => run,
-        Err(e) => {
-            // পুরনোটা যেমন চলছিল চলুক; কিছুক্ষণ পরে আবার চেষ্টা
-            let _ = fs::write(active.session_dir.join("fps_switch_failed.txt"), format!("{}\n{}", e.code, e.detail));
-            active.fps_retry_after = Some(Instant::now() + Duration::from_secs(60));
-            return None;
-        }
-    };
-    let mut old = active.run.replace(new_run).expect("checked above");
+    )?;
+    let mut old = active.run.replace(new_run).expect("caller ensured a run is present");
     // নতুনটার ০ সেকেন্ড = পুরনোটার এই মুহূর্ত: পুরনোর এর পরের অংশ দুবার আছে।
-    // পুরনোটা থামানোর আগেই লেখা, যাতে মাঝপথে ক্র্যাশ হলেও recovery ঠিক জোড়া লাগায়।
     let keep_ms = active.run.as_ref().unwrap().zero_ms.saturating_sub(old.zero_ms);
     session::record_handover(
         &active.session_dir,
@@ -1133,8 +1126,53 @@ pub(super) fn lower_fps(app: &AppHandle, slot: &Slot, recording_id: &str) -> Opt
     );
     stop_run(&mut old, active.audio.as_deref(), STOP_TIMEOUT);
     active.recorded_ms += keep_ms;
-    active.fps = to;
-    Some((from, to))
+    active.fps = new_fps;
+    Ok(())
+}
+
+/// রেকর্ডিং না থামিয়ে কম fps-এ চলে যাওয়া: নতুন FFmpeg আগে চালু (অডিওসহ), তারপর পুরনোটা থামে।
+/// ফল: (আগের fps, নতুন fps)
+pub(super) fn lower_fps(app: &AppHandle, slot: &Slot, recording_id: &str) -> Option<(u32, u32)> {
+    let mut guard = slot.lock().unwrap();
+    let active = guard.as_mut().filter(|a| a.info.id == recording_id)?;
+    let from = active.run.as_ref()?.fps; // pause করা থাকলে কিছু নয়
+    let to = super::fps_guard::next_fps(from)?;
+    match swap_run(app, active, to) {
+        Ok(()) => Some((from, to)),
+        Err(e) => {
+            // পুরনোটা যেমন চলছিল চলুক; কিছুক্ষণ পরে আবার চেষ্টা
+            let _ = fs::write(active.session_dir.join("fps_switch_failed.txt"), format!("{}\n{}", e.code, e.detail));
+            active.fps_retry_after = Some(Instant::now() + Duration::from_secs(60));
+            None
+        }
+    }
+}
+
+/// ভিডিও ক্যাপচার আটকে গেলে একই fps-এ নতুন FFmpeg run দিয়ে আবার ফ্রেম আসা শুরু করানো।
+///
+/// কেন দরকার: পুরো-স্ক্রিন ক্যাপচার Windows-এর Desktop Duplication (ffmpeg `ddagrab`) দিয়ে হয়।
+/// UAC-এর Secure Desktop এলে (যেমন installer "Run as administrator") Windows এই access কেড়ে
+/// নেয় আর ddagrab নিজে থেকে আর ফিরে আসে না — বাকি রেকর্ডিংয়ে একটাও নতুন ভিডিও ফ্রেম আসে না,
+/// অথচ অডিও চলতেই থাকে (তাই `fps_guard`-এর গতি/stall পাহারা টের পায় না)। ফ্রেম-গোনা থেমে
+/// গেলে `fps_guard` এটা ডাকে, নতুন একটা ddagrab চালু হয়।
+///
+/// নতুন run চালু করা না গেলে (যেমন তখনো Secure Desktop) পুরনোটা চলতেই থাকে (অডিও ধরে রাখে);
+/// `fps_guard` কিছুক্ষণ পর আবার চেষ্টা করবে, UAC সরে গেলে সফল হবে। ফল: সফল হলে true।
+pub(super) fn restart_capture(app: &AppHandle, slot: &Slot, recording_id: &str) -> bool {
+    let mut guard = slot.lock().unwrap();
+    let Some(active) = guard.as_mut().filter(|a| a.info.id == recording_id) else {
+        return false;
+    };
+    let Some(fps) = active.run.as_ref().map(|r| r.fps) else {
+        return false; // pause করা
+    };
+    match swap_run(app, active, fps) {
+        Ok(()) => true,
+        Err(e) => {
+            let _ = fs::write(active.session_dir.join("capture_restart_failed.txt"), format!("{}\n{}", e.code, e.detail));
+            false
+        }
+    }
 }
 
 /// শুধু পরীক্ষার জন্য (debug build): চাপ ছাড়াই এখনই fps বদল ঘটানো, যাতে ফাঁকহীন বদল

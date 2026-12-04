@@ -29,6 +29,10 @@ const MAX_DROP_RATIO: f64 = 0.05;
 /// পরপর এতবার (প্রতি সেকেন্ডে একবার দেখা) চাপ পেলে fps কমানো
 const CONFIRM_CHECKS: u32 = 3;
 const CHECK_EVERY: Duration = Duration::from_secs(1);
+/// ভিডিও এতক্ষণ একটাও নতুন ফ্রেম না দিলে ক্যাপচার আটকে গেছে ধরে আবার চালু করা হয়
+/// (STALL_TIMEOUT-এর চেয়ে কম, যাতে রেকর্ডিং থামার আগেই ঠিক হয়)। ddagrab idle স্ক্রিনেও
+/// ফ্রেম duplicate করে পাঠায়, তাই ফ্রেম-গোনা থামা মানে সত্যিই ক্যাপচার বন্ধ।
+const FREEZE_TIMEOUT: Duration = Duration::from_secs(6);
 
 /// পরের ধাপের কম fps (`None`: আর কমানো যায় না)
 pub fn next_fps(fps: u32) -> Option<u32> {
@@ -89,6 +93,38 @@ impl Detector {
     }
 }
 
+/// ভিডিও ফ্রেম থেমে গেছে কিনা পাহারা। অডিও চললে out_time/speed এগোতেই থাকে, তাই সেসব না দেখে
+/// শুধু ভিডিও ফ্রেম-গোনা দেখা হয়: টানা `FREEZE_TIMEOUT` ধরে একটাও নতুন ফ্রেম না এলে ক্যাপচার
+/// আটকে গেছে। নতুন run এলে (fps বদল বা restart) আবার শুরু থেকে গোনা হয়, তাই ঠিক পরপর দুবার
+/// restart হয় না — প্রতিবার একটা পুরো সময়-জানালা পাওয়া যায়।
+#[derive(Default)]
+struct FreezeDetector {
+    run: Option<Instant>,
+    last_frame: u64,
+    last_change: Option<Instant>,
+}
+
+impl FreezeDetector {
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    /// ক্যাপচার আবার চালু করা উচিত হলে true
+    fn feed(&mut self, now: Instant, run_id: Instant, frame: u64, restartable: bool) -> bool {
+        if self.run != Some(run_id) {
+            self.run = Some(run_id);
+            self.last_frame = frame;
+            self.last_change = Some(now);
+            return false;
+        }
+        if frame != self.last_frame {
+            self.last_frame = frame;
+            self.last_change = Some(now);
+        }
+        restartable && self.last_change.is_some_and(|t| now.duration_since(t) > FREEZE_TIMEOUT)
+    }
+}
+
 #[derive(Clone, serde::Serialize)]
 struct FpsLowered {
     from: u32,
@@ -101,16 +137,26 @@ pub(super) fn spawn(app: AppHandle, slot: Slot, recording_id: String) {
         .name("fps-guard".into())
         .spawn(move || {
             let mut detector = Detector::default();
+            let mut freeze = FreezeDetector::default();
             loop {
                 std::thread::sleep(CHECK_EVERY);
                 let snapshot = match commands::run_snapshot(&slot, &recording_id) {
                     None => break, // রেকর্ডিং শেষ
                     Some(None) => {
                         detector.reset(); // pause
+                        freeze.reset();
                         continue;
                     }
                     Some(Some(s)) => s,
                 };
+                // ভিডিও আটকে গেছে কিনা আগে দেখা (fps কমানোর সাথে সম্পর্কহীন): আটকালে একই
+                // fps-এ নতুন ddagrab চালু। সফল/ব্যর্থ যাই হোক আবার শুরু থেকে গোনা হয়।
+                if freeze.feed(Instant::now(), snapshot.run_id, snapshot.progress.frame, snapshot.restartable) {
+                    commands::restart_capture(&app, &slot, &recording_id);
+                    freeze.reset();
+                    detector.reset();
+                    continue;
+                }
                 if !snapshot.may_lower {
                     detector.reset();
                     continue;
@@ -188,6 +234,56 @@ mod tests {
             lowered |= d.feed(start + Duration::from_secs(s), start, &progress(out, s * 30, 0));
         }
         assert!(!lowered);
+    }
+
+    #[test]
+    fn frozen_video_triggers_restart_after_timeout() {
+        let start = Instant::now();
+        let mut f = FreezeDetector::default();
+        // প্রথম বার: শুরু, এখনো আটকায়নি
+        assert!(!f.feed(start, start, 30, true));
+        // ফ্রেম একদম থেমে আছে (৩০-এই আটকে)
+        let mut fired = None;
+        for s in 1..=10u64 {
+            if f.feed(start + Duration::from_secs(s), start, 30, true) {
+                fired = Some(s);
+                break;
+            }
+        }
+        // FREEZE_TIMEOUT (৬s) পার হলে
+        assert_eq!(fired, Some(7));
+    }
+
+    #[test]
+    fn advancing_video_never_restarts() {
+        let start = Instant::now();
+        let mut f = FreezeDetector::default();
+        // প্রতি সেকেন্ডে ফ্রেম বাড়ছে → কখনো আটকানো ধরা হয় না
+        assert!((0..30u64).all(|s| !f.feed(start + Duration::from_secs(s), start, s * 30, true)));
+    }
+
+    #[test]
+    fn window_recording_is_never_restarted() {
+        let start = Instant::now();
+        let mut f = FreezeDetector::default();
+        // উইন্ডো রেকর্ডিং (restartable = false): ফ্রেম না এলেও restart নয়
+        assert!((0..30u64).all(|s| !f.feed(start + Duration::from_secs(s), start, 30, false)));
+    }
+
+    #[test]
+    fn a_new_run_gets_a_fresh_window() {
+        let start = Instant::now();
+        let mut f = FreezeDetector::default();
+        // পুরনো run ৬s ধরে আটকে ছিল
+        for s in 0..=7u64 {
+            f.feed(start + Duration::from_secs(s), start, 100, true);
+        }
+        // restart হলো → নতুন run (নতুন id): ঠিক পরেই আবার আটকানো ধরা যাবে না
+        let next = start + Duration::from_secs(8);
+        assert!(!f.feed(next, next, 0, true));
+        assert!(!f.feed(next + Duration::from_secs(3), next, 0, true));
+        // নতুন run-ও ৬s আটকে থাকলে তবেই আবার restart
+        assert!(f.feed(next + Duration::from_secs(7), next, 0, true));
     }
 
     #[test]
