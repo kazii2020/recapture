@@ -2,6 +2,22 @@
 
 এই ফাইলটা হাতে লিখবেন না — `changelog.json` বদলে `npm run changelog` চালান।
 
+## v0.1.2 — 2026-12-04
+
+A reliability fix for screen recording.
+
+### Fixes
+- Screen recording no longer freezes after a Windows admin (UAC) prompt — for example when you run an installer as administrator. Recording recovers on its own and keeps capturing the rest.
+
+<details><summary>বাংলা</summary>
+
+স্ক্রিন রেকর্ডিং আরও নির্ভরযোগ্য করার একটা ফিক্স।
+
+### ঠিক করা হয়েছে
+- উইন্ডোজের অ্যাডমিন অনুমতির (UAC) পর স্ক্রিন রেকর্ডিং আর আটকে যায় না — যেমন installer "Run as administrator" দিয়ে চালানোর সময়। রেকর্ডিং নিজে থেকেই আবার চালু হয়ে বাকিটা রেকর্ড করে।
+
+</details>
+
 ## v0.1.1 — 2026-12-01
 
 The first release of Recapture v0.1.1.

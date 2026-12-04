@@ -19,6 +19,21 @@ export interface Release {
 /** নতুন রিলিজ আগে */
 export const RELEASES: Release[] = [
   {
+    "version": "0.1.2",
+    "date": "2026-12-04",
+    "summary": {
+      "en": "A reliability fix for screen recording.",
+      "bn": "স্ক্রিন রেকর্ডিং আরও নির্ভরযোগ্য করার একটা ফিক্স।"
+    },
+    "items": [
+      {
+        "type": "fixed",
+        "en": "Screen recording no longer freezes after a Windows admin (UAC) prompt — for example when you run an installer as administrator. Recording recovers on its own and keeps capturing the rest.",
+        "bn": "উইন্ডোজের অ্যাডমিন অনুমতির (UAC) পর স্ক্রিন রেকর্ডিং আর আটকে যায় না — যেমন installer \"Run as administrator\" দিয়ে চালানোর সময়। রেকর্ডিং নিজে থেকেই আবার চালু হয়ে বাকিটা রেকর্ড করে।"
+      }
+    ]
+  },
+  {
     "version": "0.1.1",
     "date": "2026-12-01",
     "summary": {
