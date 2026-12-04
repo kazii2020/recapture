@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { useApp } from "./store/app";
 import { t } from "./locales";
 import { AccountMenu } from "./components/AccountMenu";
@@ -25,10 +26,15 @@ export default function App() {
   const phase = useApp((s) => s.phase);
   const authPhase = useApp((s) => s.authPhase);
   const init = useApp((s) => s.init);
+  const [version, setVersion] = useState("");
 
   useEffect(() => {
     void init();
   }, [init]);
+
+  useEffect(() => {
+    void getVersion().then(setVersion).catch(() => {});
+  }, []);
 
   // চলমান রেকর্ডিং বা তার ফলাফল কখনো লগইন স্ক্রিনের নিচে চাপা পড়বে না
   const recordingFlow =
@@ -50,6 +56,11 @@ export default function App() {
       <header className="flex items-center gap-2 border-b border-slate-900 px-5 py-3">
         <AppLogo className="h-7 w-7" />
         <h1 className="font-semibold">{t.appName}</h1>
+        {version && (
+          <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-[11px] font-medium text-slate-400">
+            v{version}
+          </span>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <LibraryButton />
           <FeedbackButton />
